@@ -1,27 +1,30 @@
 import fs from "fs"
 import { getContentType } from "lib/metadata"
 import { handleRequest } from "lib/requests"
+import { safeSegment, storagePath } from "lib/storage"
 import { NextRequest, NextResponse } from "next/server"
 import path from "path"
 
 export async function GET(
   req: NextRequest,
-  {
-    params,
-  }: { params: { filename: string; masjidId: string; eventId: string } }
+  props: {
+    params: Promise<{ filename: string; masjidId: string; eventId: string }>
+  }
 ) {
+  const params = await props.params
   return handleRequest(
     req,
     async () => {
-      const eventDir = path.join(
-        process.env.ROOT_FILES_PATH,
+      const eventDir = storagePath(
         "masjid",
         params.masjidId,
         "events",
         params.eventId
       )
 
-      const file = fs.readFileSync(path.join(eventDir, params.filename))
+      const file = fs.readFileSync(
+        path.join(eventDir, safeSegment(params.filename))
+      )
 
       return new NextResponse(file, {
         headers: {

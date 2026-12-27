@@ -5,8 +5,9 @@ import { FacilityDetailResponse, UpdateFacilityRequest } from "types/facility"
 
 export async function GET(
   req: NextRequest,
-  { params }: { params: { masjidId: string; facilityId: string } }
+  props: { params: Promise<{ masjidId: string; facilityId: string }> }
 ) {
+  const params = await props.params
   return handleRequest(req, async () => {
     const data: FacilityDetailResponse = await prisma.facility.findFirst({
       where: {
@@ -37,8 +38,9 @@ export async function GET(
 
 export async function PUT(
   req: NextRequest,
-  { params }: { params: { masjidId: string; facilityId: string } }
+  props: { params: Promise<{ masjidId: string; facilityId: string }> }
 ) {
+  const params = await props.params
   return handleRequest(req, async () => {
     const data: UpdateFacilityRequest = await req.json()
 

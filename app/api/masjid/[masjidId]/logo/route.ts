@@ -2,6 +2,7 @@ import fs from "fs"
 import prisma from "lib/prisma"
 import { handleRequest } from "lib/requests"
 import { randomFileName } from "lib/string"
+import { storagePath } from "lib/storage"
 import { NextRequest, NextResponse } from "next/server"
 import path from "path"
 
@@ -10,8 +11,9 @@ export const revalidate = 0
 
 export async function POST(
   req: NextRequest,
-  { params }: { params: { masjidId: string } }
+  props: { params: Promise<{ masjidId: string }> }
 ) {
+  const params = await props.params
   return handleRequest(req, async () => {
     const formData = await req.formData()
 
@@ -31,12 +33,7 @@ export async function POST(
 
     // Save file to disk
 
-    const logoDir = path.join(
-      process.env.ROOT_FILES_PATH,
-      "masjid",
-      params.masjidId,
-      "logo"
-    )
+    const logoDir = storagePath("masjid", params.masjidId, "logo")
 
     if (!fs.existsSync(logoDir)) {
       fs.mkdirSync(logoDir, { recursive: true })
@@ -89,8 +86,9 @@ export async function POST(
 
 export async function DELETE(
   req: NextRequest,
-  { params }: { params: { masjidId: string } }
+  props: { params: Promise<{ masjidId: string }> }
 ) {
+  const params = await props.params
   return handleRequest(req, async () => {
     const settings = await prisma.masjidSettings.findFirst({
       where: {
@@ -105,12 +103,7 @@ export async function DELETE(
       throw new Error("Logo tidak ditemukan.")
     }
 
-    const logoDir = path.join(
-      process.env.ROOT_FILES_PATH,
-      "masjid",
-      params.masjidId,
-      "logo"
-    )
+    const logoDir = storagePath("masjid", params.masjidId, "logo")
 
     const filePath = path.join(logoDir, settings.logoFilename)
 

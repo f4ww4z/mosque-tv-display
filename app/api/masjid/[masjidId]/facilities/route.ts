@@ -9,8 +9,9 @@ import {
 
 export async function GET(
   req: NextRequest,
-  { params }: { params: { masjidId: string } }
+  props: { params: Promise<{ masjidId: string }> }
 ) {
+  const params = await props.params
   return handleRequest(
     req,
     async () => {
@@ -39,8 +40,9 @@ export async function GET(
 
 export async function POST(
   req: NextRequest,
-  { params }: { params: { masjidId: string } }
+  props: { params: Promise<{ masjidId: string }> }
 ) {
+  const params = await props.params
   return handleRequest(req, async () => {
     const data: CreateFacilityRequest = await req.json()
 
@@ -64,8 +66,9 @@ export async function POST(
 
 export async function DELETE(
   req: NextRequest,
-  { params }: { params: { masjidId: string } }
+  props: { params: Promise<{ masjidId: string }> }
 ) {
+  const params = await props.params
   return handleRequest(req, async () => {
     const data: DeleteFacilityRequest = await req.json()
 

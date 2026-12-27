@@ -4,8 +4,9 @@ import { NextRequest, NextResponse } from "next/server"
 
 export async function PATCH(
   req: NextRequest,
-  { params }: { params: { itemId: string; masjidId: string } }
+  props: { params: Promise<{ itemId: string; masjidId: string }> }
 ) {
+  const params = await props.params
   return handleRequest(req, async () => {
     const item = await prisma.carouselItem.findFirstOrThrow({
       where: {

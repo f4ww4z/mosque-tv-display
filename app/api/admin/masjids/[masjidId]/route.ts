@@ -10,7 +10,7 @@ import { AdminMasjidRequest } from "types/masjid"
 
 export const dynamic = "force-dynamic"
 
-type Context = { params: { masjidId: string } }
+type Context = { params: Promise<{ masjidId: string }> }
 
 async function findMasjid(id: string) {
   const masjid = await prisma.masjid.findUnique({
@@ -25,14 +25,16 @@ async function findMasjid(id: string) {
   return masjid
 }
 
-export async function GET(req: NextRequest, { params }: Context) {
+export async function GET(req: NextRequest, props: Context) {
+  const params = await props.params
   return handleRequest(req, async () => {
     const masjid = await findMasjid(params.masjidId)
     return NextResponse.json(toAdminMasjidResponse(masjid))
   })
 }
 
-export async function PUT(req: NextRequest, { params }: Context) {
+export async function PUT(req: NextRequest, props: Context) {
+  const params = await props.params
   return handleRequest(req, async () => {
     const data: AdminMasjidRequest = await req.json()
 
@@ -49,7 +51,8 @@ export async function PUT(req: NextRequest, { params }: Context) {
   })
 }
 
-export async function DELETE(req: NextRequest, { params }: Context) {
+export async function DELETE(req: NextRequest, props: Context) {
+  const params = await props.params
   return handleRequest(req, async () => {
     const { confirmName }: { confirmName?: string } = await req.json()
 

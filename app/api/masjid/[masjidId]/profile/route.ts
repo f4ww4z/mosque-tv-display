@@ -10,8 +10,9 @@ export const revalidate = 0
 
 export async function GET(
   req: NextRequest,
-  { params }: { params: { masjidId: string } }
+  props: { params: Promise<{ masjidId: string }> }
 ) {
+  const params = await props.params
   return handleRequest(
     req,
     async () => {
@@ -87,8 +88,9 @@ export async function GET(
 
 export async function PUT(
   req: NextRequest,
-  { params }: { params: { masjidId: string } }
+  props: { params: Promise<{ masjidId: string }> }
 ) {
+  const params = await props.params
   return handleRequest(req, async () => {
     const data: MasjidProfileUpdateRequest = await req.json()
 

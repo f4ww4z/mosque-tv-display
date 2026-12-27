@@ -1,18 +1,19 @@
 import fs from "fs"
 import { getContentType } from "lib/metadata"
 import { handleRequest } from "lib/requests"
+import { storagePath } from "lib/storage"
 import { NextRequest, NextResponse } from "next/server"
 import path from "path"
 
 export async function GET(
   req: NextRequest,
-  { params }: { params: { filename: string; masjidId: string } }
+  props: { params: Promise<{ filename: string; masjidId: string }> }
 ) {
+  const params = await props.params
   return handleRequest(
     req,
     async () => {
-      const worldClocksDir = path.join(
-        process.env.ROOT_FILES_PATH,
+      const worldClocksDir = storagePath(
         "masjid",
         params.masjidId,
         "worldClocks"

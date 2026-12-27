@@ -3,7 +3,7 @@ import { SessionUser } from "types/user"
 
 export function generateJWTToken(user: SessionUser) {
   const token = jwt.sign(user, process.env.JWT_SECRET, {
-    expiresIn: "30d",
+    expiresIn: "7d",
   })
   return token
 }

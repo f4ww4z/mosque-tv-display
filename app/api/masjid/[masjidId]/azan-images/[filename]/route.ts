@@ -1,20 +1,20 @@
 import fs from "fs"
 import { sanitizeFilename } from "lib/azanUtils"
 import { getContentType } from "lib/metadata"
+import { storagePath } from "lib/storage"
 import { NextRequest, NextResponse } from "next/server"
-import path from "path"
 
 export const dynamic = "force-dynamic"
 
 export async function GET(
   req: NextRequest,
-  { params }: { params: { masjidId: string; filename: string } }
+  props: { params: Promise<{ masjidId: string; filename: string }> }
 ) {
+  const params = await props.params
   // Sanitize filename to prevent path traversal attacks
   const sanitizedFilename = sanitizeFilename(params.filename)
 
-  const filePath = path.join(
-    process.env.ROOT_FILES_PATH,
+  const filePath = storagePath(
     "masjid",
     params.masjidId,
     "azan-images",

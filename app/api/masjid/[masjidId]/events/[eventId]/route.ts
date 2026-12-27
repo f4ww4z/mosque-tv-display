@@ -5,8 +5,9 @@ import { EventDetailResponse, UpdateEventRequest } from "types/event"
 
 export async function GET(
   req: NextRequest,
-  { params }: { params: { masjidId: string; eventId: string } }
+  props: { params: Promise<{ masjidId: string; eventId: string }> }
 ) {
+  const params = await props.params
   return handleRequest(req, async () => {
     const data: EventDetailResponse = await prisma.event.findFirst({
       where: {
@@ -34,8 +35,9 @@ export async function GET(
 
 export async function PUT(
   req: NextRequest,
-  { params }: { params: { masjidId: string; eventId: string } }
+  props: { params: Promise<{ masjidId: string; eventId: string }> }
 ) {
+  const params = await props.params
   return handleRequest(req, async () => {
     const data: UpdateEventRequest = await req.json()
 

@@ -15,13 +15,13 @@ export async function GET() {
       database: "connected",
     })
   } catch (error) {
+    console.log(error)
     return NextResponse.json(
       {
         status: "unhealthy",
         timestamp: new Date().toISOString(),
         service: "masjid-signage-web",
         database: "disconnected",
-        error: error instanceof Error ? error.message : "Unknown error",
       },
       { status: 503 }
     )
