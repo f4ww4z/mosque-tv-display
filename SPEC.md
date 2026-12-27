@@ -75,3 +75,11 @@ Type MUSHOLA, name `Jannatunna'im`, Karang Kalasan, Kalasan, Sleman, DIY, 55571.
 ## Acceptance
 - API output for Kalasan matches the PDFs: 2027-02-08 is 1 Ramadhan 1448, 04:19 04:29 05:38 11:54 15:10 18:07 19:18; 2026-12-27 is 18 Rajab 1448, 03:56 04:06 05:20 11:41 15:08 17:59 19:15.
 - `npx tsc --noEmit`, `npm run lint` and `npm run build` pass.
+
+## Passwords
+- Any logged-in user (MASJID_ADMIN or SUPERADMIN) changes their own password at `/account/password` with the old password, the new one and a confirmation. No email is sent.
+- A SUPERADMIN sets a new password for a MASJID_ADMIN from `/admin/masjids`, without the old one. Superadmin passwords cannot be reset this way.
+- New passwords must pass `isAcceptablePassword` (at least 10 characters, not easily guessed).
+- `POST /api/auth/password` `{oldPassword, newPassword, confirmPassword}` -> `{token}`, a fresh token so this device stays signed in. A wrong old password is 400. Attempts are rate limited separately from login, and counted before the password is checked so parallel guesses cannot pass the limit. A superadmin reset made during a change wins.
+- `POST /api/admin/users/[userId]/password` `{newPassword}` -> `{success: true}`. 404 unknown user, 403 target is not a MASJID_ADMIN.
+- Session tokens carry `pw`, a keyed fingerprint of the password hash (never the hash). Every authenticated request loads the user from the database, so changing or resetting a password ends that user's other sessions (401), and role and masjid are always current. Tokens issued without `pw` are rejected, so everyone signs in again once after this is deployed.

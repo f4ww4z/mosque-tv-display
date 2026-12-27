@@ -61,6 +61,7 @@ const ms = {
     contact: "Hubungi Kami",
     language: "Bahasa",
     loggedOut: "Anda telah berjaya log keluar.",
+    changePassword: "Tukar Kata Laluan",
   },
   pageTitles: {
     login: "Log Masuk",
@@ -75,6 +76,7 @@ const ms = {
     azanImages: "Imej Azan Masjid",
     events: "Aktiviti-aktiviti Masjid",
     facilities: "Fasiliti-fasiliti Masjid",
+    changePassword: "Tukar Kata Laluan",
   },
   login: {
     heading: "Log Masuk Pentadbir Masjid",
@@ -85,6 +87,18 @@ const ms = {
     back: "Kembali",
     submit: "Log Masuk",
     unknownError: "Terdapat error yang tidak diketahui.",
+  },
+  password: {
+    heading: "Tukar Kata Laluan",
+    oldPassword: "Kata Laluan Lama",
+    newPassword: "Kata Laluan Baharu",
+    confirmPassword: "Sahkan Kata Laluan Baharu",
+    show: "Tunjukkan kata laluan",
+    hint: "Sekurang-kurangnya 10 aksara.",
+    mismatch: "Pengesahan kata laluan tidak sepadan.",
+    submit: "Tukar Kata Laluan",
+    changed: "Kata laluan berjaya ditukar.",
+    error: "Error berlaku semasa menukar kata laluan.",
   },
   dashboard: {
     heading: "Papan Pemuka",
@@ -332,6 +346,7 @@ const id: AdminMessages = {
     contact: "Hubungi Kami",
     language: "Bahasa",
     loggedOut: "Anda berhasil keluar.",
+    changePassword: "Ubah Kata Sandi",
   },
   pageTitles: {
     login: "Masuk",
@@ -346,6 +361,7 @@ const id: AdminMessages = {
     azanImages: "Gambar Azan Masjid",
     events: "Kegiatan Masjid",
     facilities: "Fasilitas Masjid",
+    changePassword: "Ubah Kata Sandi",
   },
   login: {
     heading: "Masuk sebagai Admin Masjid",
@@ -356,6 +372,18 @@ const id: AdminMessages = {
     back: "Kembali",
     submit: "Masuk",
     unknownError: "Terjadi kesalahan yang tidak dikenal.",
+  },
+  password: {
+    heading: "Ubah Kata Sandi",
+    oldPassword: "Kata Sandi Lama",
+    newPassword: "Kata Sandi Baru",
+    confirmPassword: "Konfirmasi Kata Sandi Baru",
+    show: "Tampilkan kata sandi",
+    hint: "Minimal 10 karakter.",
+    mismatch: "Konfirmasi kata sandi tidak cocok.",
+    submit: "Ubah Kata Sandi",
+    changed: "Kata sandi berhasil diubah.",
+    error: "Terjadi kesalahan saat mengubah kata sandi.",
   },
   dashboard: {
     heading: "Dasbor",

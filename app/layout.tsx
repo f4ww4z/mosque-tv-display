@@ -21,12 +21,13 @@ import { ToastContainer, toast } from "react-toastify"
 import { SessionUser } from "types/user"
 import { sourceSerifPro } from "lib/fonts"
 
-const protectedPaths = ["/admin", "/masjid"]
+const protectedPaths = ["/admin", "/masjid", "/account"]
 const signagePaths = ["/demo", "/signage/*", "/events/*"]
 
 // Server metadata gives the Malay titles; these replace them in the UI language
 const pageTitles: [RegExp, keyof (typeof admin)["ms"]["pageTitles"]][] = [
   [/^\/login$/, "login"],
+  [/^\/account\/password$/, "changePassword"],
   [/^\/admin\/masjids$/, "manageMasjids"],
   [/^\/admin\/masjids\/new$/, "addMasjid"],
   [/^\/admin\/masjids\/(?!new$)[^/]+$/, "editMasjid"],

@@ -1,4 +1,4 @@
-import { MasjidType, PrayerMethod } from "@prisma/client"
+import { MasjidType, PrayerMethod, Role } from "@prisma/client"
 
 export type LocationValue =
   | { method: "JAKIM"; cityId: number; label: string }
@@ -126,6 +126,7 @@ export interface AdminMasjidAdmin {
   fullName: string | null
   email: string
   phoneNumber: string
+  role: Role
 }
 
 export interface AdminMasjidResponse {

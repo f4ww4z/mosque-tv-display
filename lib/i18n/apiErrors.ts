@@ -29,6 +29,17 @@ const exact: Record<string, string> = {
   "Kata Laluan diperlukan.": "Kata Sandi wajib diisi.",
   "Pengguna tidak ditemukan.": "Pengguna tidak ditemukan.",
   "Kata laluan tidak sah.": "Kata sandi salah.",
+  "Sesi anda telah tamat. Sila log masuk semula.":
+    "Sesi Anda telah berakhir. Silakan masuk lagi.",
+  "Kata laluan lama diperlukan.": "Kata sandi lama wajib diisi.",
+  "Kata laluan baharu diperlukan.": "Kata sandi baru wajib diisi.",
+  "Pengesahan kata laluan diperlukan.": "Konfirmasi kata sandi wajib diisi.",
+  "Pengesahan kata laluan tidak sepadan.": "Konfirmasi kata sandi tidak cocok.",
+  "Kata laluan baharu mestilah berbeza daripada kata laluan lama.":
+    "Kata sandi baru harus berbeda dari kata sandi lama.",
+  "Kata laluan lama tidak sah.": "Kata sandi lama salah.",
+  "Kata laluan akaun ini tidak boleh direset.":
+    "Kata sandi akun ini tidak dapat direset.",
   "Emel atau kata laluan tidak sah.": "Email atau kata sandi salah.",
   "Terlalu banyak percubaan. Sila cuba lagi sebentar lagi.":
     "Terlalu banyak percobaan. Silakan coba lagi beberapa saat lagi.",
