@@ -14,7 +14,13 @@ export const adminMasjidSelect = {
   country: true,
   ...locationSelect,
   admins: {
-    select: { id: true, fullName: true, email: true, phoneNumber: true },
+    select: {
+      id: true,
+      fullName: true,
+      email: true,
+      phoneNumber: true,
+      role: true,
+    },
   },
 } satisfies Prisma.MasjidSelect
 

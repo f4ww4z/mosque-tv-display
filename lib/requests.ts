@@ -1,17 +1,11 @@
 import { Role } from "@prisma/client"
 import { NextRequest, NextResponse } from "next/server"
 import { SessionUser } from "types/user"
-import { verifyAndDecodeJWTToken } from "./auth"
+import { HttpError } from "./httpError"
 import { translateApiError } from "./i18n/apiErrors"
+import { loadSessionUser } from "./session"
 
-export class HttpError extends Error {
-  statusCode: number
-  constructor(message: string, statusCode: number) {
-    super(message)
-    this.name = "HttpError"
-    this.statusCode = statusCode
-  }
-}
+export { HttpError }
 
 export async function handleRequest(
   req: NextRequest,
@@ -38,11 +32,7 @@ export async function handleRequest(
       throw new Error("Sila log masuk untuk meneruskan request ini.")
     }
 
-    const sessionUser = verifyAndDecodeJWTToken<SessionUser>(jwt)
-
-    if (!sessionUser) {
-      throw new Error("Sila log masuk untuk meneruskan request ini.")
-    }
+    const sessionUser = await loadSessionUser(jwt)
 
     // check if admin and accessing admin routes
     if (

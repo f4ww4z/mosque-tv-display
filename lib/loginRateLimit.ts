@@ -28,7 +28,11 @@ function entries(ip: string, email: string) {
   ]
 }
 
-export function assertLoginAllowed(ip: string, email: string) {
+/**
+ * Counts the attempt before the password is checked, so that many guesses sent
+ * at once can't all get in. Call `clearLoginAttempt` when it turns out right.
+ */
+export function countLoginAttempt(ip: string, email: string) {
   const now = Date.now()
 
   for (const { key, max } of entries(ip, email)) {
@@ -40,10 +44,6 @@ export function assertLoginAllowed(ip: string, email: string) {
       )
     }
   }
-}
-
-export function recordLoginFailure(ip: string, email: string) {
-  const now = Date.now()
 
   if (buckets.size > MAX_BUCKETS) {
     buckets.forEach((bucket, key) => {
@@ -61,6 +61,13 @@ export function recordLoginFailure(ip: string, email: string) {
   }
 }
 
-export function clearLoginFailures(ip: string, email: string) {
-  buckets.delete(entries(ip, email)[0].key)
+export function clearLoginAttempt(ip: string, email: string) {
+  const [own, ...shared] = entries(ip, email)
+  buckets.delete(own.key)
+
+  // take back only this attempt: the others' failures still count
+  for (const { key } of shared) {
+    const bucket = buckets.get(key)
+    if (bucket && bucket.failures > 0) bucket.failures--
+  }
 }

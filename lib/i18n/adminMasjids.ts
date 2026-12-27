@@ -53,6 +53,13 @@ const ms = {
   suggestPassword: "Cadangkan kata laluan",
   passwordHint:
     "Sekurang-kurangnya 10 aksara. Catat dan serahkan kepada pentadbir sebelum menyimpan.",
+  resetPassword: "Reset kata laluan",
+  resetPasswordFor: (name: string, email: string) => `Untuk ${name} (${email})`,
+  newPassword: "Kata Laluan Baharu",
+  resetPasswordHint:
+    "Sekurang-kurangnya 10 aksara. Catat kata laluan ini dan serahkan kepada pentadbir. Pentadbir akan dilog keluar daripada semua peranti.",
+  passwordReset: "Kata laluan berjaya direset.",
+  resetPasswordError: "Error berlaku semasa mereset kata laluan.",
 }
 
 const id: typeof ms = {
@@ -106,6 +113,13 @@ const id: typeof ms = {
   suggestPassword: "Sarankan kata sandi",
   passwordHint:
     "Minimal 10 karakter. Catat dan berikan kepada admin sebelum menyimpan.",
+  resetPassword: "Reset kata sandi",
+  resetPasswordFor: (name: string, email: string) => `Untuk ${name} (${email})`,
+  newPassword: "Kata Sandi Baru",
+  resetPasswordHint:
+    "Minimal 10 karakter. Catat kata sandi ini dan berikan kepada admin. Admin akan dikeluarkan dari semua perangkat.",
+  passwordReset: "Kata sandi berhasil direset.",
+  resetPasswordError: "Terjadi kesalahan saat mereset kata sandi.",
 }
 
 const adminMasjids = { ms, id }

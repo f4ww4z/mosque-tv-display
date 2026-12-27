@@ -1,5 +1,8 @@
 "use client"
 
+import ResetPasswordModal, {
+  ResetPasswordTarget,
+} from "components/Admin/ResetPasswordModal"
 import LoadingIndicator from "components/LoadingIndicator"
 import Modal from "components/Modal"
 import fetchJson from "lib/fetchJson"
@@ -21,6 +24,7 @@ const MasjidList = () => {
   const [toDelete, setToDelete] = useState<AdminMasjidResponse | null>(null)
   const [confirmName, setConfirmName] = useState("")
   const [deleting, setDeleting] = useState(false)
+  const [toReset, setToReset] = useState<ResetPasswordTarget | null>(null)
 
   const fetchData = async () => {
     setLoading(true)
@@ -123,14 +127,32 @@ const MasjidList = () => {
                     &middot;{" "}
                     {masjid.prayerMethod === "JAKIM" ? "JAKIM" : "Muhammadiyah"}
                   </p>
-                  <p className="text-sm text-gray-lighter">
-                    {t.admins}:{" "}
-                    {masjid.admins.length === 0
-                      ? t.noAdmins
-                      : masjid.admins
-                          .map((admin) => `${admin.fullName} (${admin.email})`)
-                          .join(", ")}
-                  </p>
+                  <div className="text-sm text-gray-lighter">
+                    <p>
+                      {t.admins}: {masjid.admins.length === 0 && t.noAdmins}
+                    </p>
+                    {masjid.admins.map((admin) => (
+                      <p
+                        key={admin.id}
+                        className="flex flex-wrap items-center gap-2 mt-1"
+                      >
+                        <span>
+                          {admin.fullName} ({admin.email})
+                        </span>
+                        {admin.role === "MASJID_ADMIN" && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setToReset({ admin, masjidName: masjid.name })
+                            }
+                            className="px-3 py-1 text-sm font-semibold text-white transition bg-primary-lighter hover:bg-primary-lighter/80 rounded-xl"
+                          >
+                            {t.resetPassword}
+                          </button>
+                        )}
+                      </p>
+                    ))}
+                  </div>
                 </div>
                 <div className="flex gap-2">
                   <Link
@@ -205,6 +227,11 @@ const MasjidList = () => {
           </form>
         )}
       </Modal>
+
+      <ResetPasswordModal
+        target={toReset}
+        onClose={() => setToReset(null)}
+      />
     </div>
   )
 }

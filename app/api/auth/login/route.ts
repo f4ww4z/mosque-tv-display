@@ -1,13 +1,9 @@
 import bcrypt from "bcrypt"
 import { randomUUID } from "crypto"
-import { generateJWTToken } from "lib/auth"
-import {
-  assertLoginAllowed,
-  clearLoginFailures,
-  recordLoginFailure,
-} from "lib/loginRateLimit"
+import { clearLoginAttempt, countLoginAttempt } from "lib/loginRateLimit"
 import prisma from "lib/prisma"
 import { handleRequest, HttpError } from "lib/requests"
+import { createSessionToken } from "lib/session"
 import { NextRequest, NextResponse } from "next/server"
 import { EmailPasswordLoginRequest } from "types/user"
 
@@ -30,7 +26,7 @@ export async function POST(req: NextRequest) {
 
       // set by nginx; the app port itself is only reachable from this server
       const ip = req.headers.get("X-Real-IP") ?? "unknown"
-      assertLoginAllowed(ip, email)
+      countLoginAttempt(ip, email)
 
       const user = await prisma.user.findUnique({
         where: {
@@ -52,19 +48,12 @@ export async function POST(req: NextRequest) {
       )
 
       if (!user || !passwordMatch) {
-        recordLoginFailure(ip, email)
         throw new HttpError("Emel atau kata laluan tidak sah.", 401)
       }
 
-      clearLoginFailures(ip, email)
+      clearLoginAttempt(ip, email)
 
-      const token = generateJWTToken({
-        id: user.id,
-        masjidId: user.masjidId,
-        email: user.email,
-        fullName: user.fullName,
-        role: user.role,
-      })
+      const token = createSessionToken(user)
 
       return NextResponse.json({ token })
     },

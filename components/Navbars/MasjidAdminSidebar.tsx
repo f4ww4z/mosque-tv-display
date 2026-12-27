@@ -8,6 +8,7 @@ import { ImExit } from "react-icons/im"
 import { IoMdSettings } from "react-icons/io"
 import {
   MdEvent,
+  MdKey,
   MdOutlineViewCarousel,
   MdSpaceDashboard,
 } from "react-icons/md"
@@ -123,6 +124,15 @@ const MasjidAdmiSidebar = ({
               </Link>
             </>
           )}
+          <Link
+            className="flex items-center w-full px-4 py-3 transition flex-nowrap hover:bg-teal-700 hover:cursor-pointer hover:bg-primary-dark"
+            href="/account/password"
+          >
+            <span className="mr-2 text-4xl">
+              <MdKey />
+            </span>
+            <span className="text-md">{t.nav.changePassword}</span>
+          </Link>
           <button
             className="flex items-center w-full px-4 py-3 transition flex-nowrap hover:bg-teal-700 hover:cursor-pointer hover:bg-primary-dark"
             onClick={onLogout}
