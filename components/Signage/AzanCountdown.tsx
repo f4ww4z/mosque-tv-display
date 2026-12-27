@@ -1,21 +1,28 @@
 "use client"
 
-import moment from "moment"
+import { SignageLang } from "lib/i18n/core"
+import signage from "lib/i18n/signage"
+import moment from "moment-timezone"
 import { useEffect, useState } from "react"
-import { PiClockCountdownFill } from "react-icons/pi"
+import { PrayerName } from "types/azan"
+import { timeToday } from "./time"
 
 const AzanCountdown = ({
   theme,
   minutesBeforeAzan,
   nextPrayerTime,
-  nextPrayerName,
+  nextPrayerKey,
   onAzanTimeReached,
+  lang,
+  timezone,
 }: {
   theme: string
   minutesBeforeAzan: number
   nextPrayerTime?: string // in "HH:mm" format
-  nextPrayerName?: string
-  onAzanTimeReached?: (prayerName: string) => void
+  nextPrayerKey?: PrayerName
+  onAzanTimeReached?: (prayerKey: PrayerName) => void
+  lang: SignageLang
+  timezone: string
 }) => {
   const [secondsLeft, setSecondsLeft] = useState<number>(-1)
   const [isCountdownActive, setIsCountdownActive] = useState<boolean>(false)
@@ -38,7 +45,7 @@ const AzanCountdown = ({
     }
 
     const interval = setInterval(() => {
-      const secondsUntilPrayer = moment(nextPrayerTime, "HH:mm").diff(
+      const secondsUntilPrayer = timeToday(nextPrayerTime, timezone).diff(
         moment(),
         "seconds"
       )
@@ -58,11 +65,11 @@ const AzanCountdown = ({
         secondsUntilPrayer > -60 && // Within 1 minute after azan time to prevent false triggers
         !hasTriggeredAzan &&
         onAzanTimeReached &&
-        nextPrayerName &&
+        nextPrayerKey &&
         nextPrayerTime // Ensure we have valid prayer time data
       ) {
         setHasTriggeredAzan(true)
-        onAzanTimeReached(nextPrayerName)
+        onAzanTimeReached(nextPrayerKey)
       }
 
       // Reset trigger for next prayer
@@ -77,10 +84,11 @@ const AzanCountdown = ({
     minutesBeforeAzan,
     hasTriggeredAzan,
     onAzanTimeReached,
-    nextPrayerName,
+    nextPrayerKey,
+    timezone,
   ])
 
-  if (!isCountdownActive || !nextPrayerName) {
+  if (!isCountdownActive || !nextPrayerKey) {
     return null
   }
 
@@ -102,7 +110,7 @@ const AzanCountdown = ({
           <p
             className={`text-8xl font-black text-${theme}-lighter uppercase tracking-wide drop-shadow-lg`}
           >
-            AZAN {nextPrayerName.toUpperCase()}
+            {signage[lang].azan(signage[lang].prayers[nextPrayerKey])}
           </p>
         </div>
 

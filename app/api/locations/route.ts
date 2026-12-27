@@ -1,0 +1,96 @@
+import { searchKhgtPlaces } from "lib/khgtApi"
+import { formatCityLabel } from "lib/location"
+import prisma from "lib/prisma"
+import { handleRequest } from "lib/requests"
+import { NextRequest, NextResponse } from "next/server"
+import { LocationOption, LocationsResponse } from "types/masjid"
+
+export const dynamic = "force-dynamic"
+
+async function searchCities(q: string): Promise<LocationOption[]> {
+  // every word of the query must match the city, state or zone code
+  const words = q.split(/[\s,()]+/).filter(Boolean)
+  const matches = (word: string) => ({
+    contains: word,
+    mode: "insensitive" as const,
+  })
+
+  const cities = await prisma.city.findMany({
+    where: {
+      AND: words.map((word) => ({
+        OR: [
+          { name: matches(word) },
+          { zone: { code: matches(word) } },
+          { zone: { state: { name: matches(word) } } },
+        ],
+      })),
+    },
+    select: {
+      id: true,
+      name: true,
+      zone: { select: { code: true, state: { select: { name: true } } } },
+    },
+    orderBy: [{ zone: { state: { name: "asc" } } }, { name: "asc" }],
+  })
+
+  return cities.map((city) => {
+    const label = formatCityLabel(city)
+    return {
+      value: `jakim:${city.id}`,
+      label,
+      location: { method: "JAKIM", cityId: city.id, label },
+    }
+  })
+}
+
+async function searchIndonesia(q: string): Promise<LocationOption[]> {
+  const places = await searchKhgtPlaces(q)
+  const seen = new Set<string>()
+
+  return places
+    .filter((place) => {
+      if (place.name.split(",").pop().trim() !== "Indonesia") return false
+
+      const keys = [place.name, `${place.latitude},${place.longitude}`]
+      const duplicate = keys.some((key) => seen.has(key))
+      keys.forEach((key) => seen.add(key))
+      return !duplicate
+    })
+    .map((place) => ({
+      value: `khgt:${place.latitude},${place.longitude}`,
+      label: place.name,
+      location: {
+        method: "MUHAMMADIYAH",
+        label: place.name,
+        latitude: place.latitude,
+        longitude: place.longitude,
+      },
+    }))
+}
+
+export async function GET(req: NextRequest) {
+  return handleRequest(req, async () => {
+    const q = (req.nextUrl.searchParams.get("q") ?? "").trim().slice(0, 100)
+
+    let khgtUnavailable = false
+    const [malaysia, indonesia] = await Promise.all([
+      searchCities(q),
+      q.length < 3
+        ? []
+        : searchIndonesia(q).catch(() => {
+            khgtUnavailable = true
+            return [] as LocationOption[]
+          }),
+    ])
+
+    const res: LocationsResponse = {
+      groups: [
+        { label: "Malaysia (JAKIM)", options: malaysia },
+        { label: "Indonesia (Muhammadiyah)", options: indonesia },
+      ].filter((group) => group.options.length > 0),
+      khgtUnavailable,
+    }
+
+    return NextResponse.json(res)
+  })
+}

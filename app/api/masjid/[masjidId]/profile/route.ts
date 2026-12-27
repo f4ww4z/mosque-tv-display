@@ -1,5 +1,7 @@
+import { locationSelect, resolveLocation, toLocationValue } from "lib/location"
+import { validateMasjidDetails } from "lib/masjidValidation"
 import prisma from "lib/prisma"
-import { handleRequest } from "lib/requests"
+import { handleRequest, HttpError } from "lib/requests"
 import { NextRequest, NextResponse } from "next/server"
 import { MasjidProfileResponse, MasjidProfileUpdateRequest } from "types/masjid"
 
@@ -24,12 +26,7 @@ export async function GET(
           email: true,
           phone: true,
           address: true,
-          city: {
-            select: {
-              id: true,
-              name: true,
-            },
-          },
+          ...locationSelect,
           postalCode: true,
         },
       })
@@ -61,7 +58,17 @@ export async function GET(
       })
 
       const res: MasjidProfileResponse = {
-        ...data,
+        type: data.type,
+        name: data.name,
+        registrationNumber: data.registrationNumber,
+        email: data.email,
+        phone: data.phone,
+        address: data.address,
+        city: data.city && { id: data.city.id, name: data.city.name },
+        postalCode: data.postalCode,
+        location: toLocationValue(data),
+        timezone: data.timezone,
+        prayerMethod: data.prayerMethod,
         zones: zonesWithCities.map((zone) => ({
           code: zone.code,
           stateName: zone.state.name,
@@ -85,49 +92,35 @@ export async function PUT(
   return handleRequest(req, async () => {
     const data: MasjidProfileUpdateRequest = await req.json()
 
-    if (!data.type) {
-      throw new Error("Sila pilih jenis masjid.")
+    const details = await validateMasjidDetails(data, params.masjidId)
+
+    const current = await prisma.masjid.findUnique({
+      where: { id: params.masjidId },
+      select: {
+        prayerMethod: true,
+        latitude: true,
+        longitude: true,
+        timezone: true,
+      },
+    })
+
+    if (!current) {
+      throw new HttpError("Masjid tidak ditemukan", 404)
     }
 
-    if (!data.name) {
-      throw new Error("Sila masukkan nama masjid.")
-    }
-
-    if (!data.email) {
-      throw new Error("Sila masukkan email masjid.")
-    }
-
-    if (!data.address) {
-      throw new Error("Sila masukkan alamat masjid.")
-    }
-
-    if (!data.city.id) {
-      throw new Error("Sila pilih kawasan masjid.")
-    }
-
-    if (!data.postalCode) {
-      throw new Error("Sila masukkan poskod masjid.")
-    }
-
-    const postalCodeRegex = /^[0-9]{5}$/
-    if (!postalCodeRegex.test(data.postalCode)) {
-      throw new Error("Poskod masjid tidak sah.")
-    }
+    // old clients only send city.id
+    const location = await resolveLocation(
+      data.location === undefined && data.city?.id
+        ? { method: "JAKIM", cityId: data.city.id, label: data.city.name }
+        : data.location,
+      current
+    )
 
     await prisma.masjid.update({
       where: {
         id: params.masjidId,
       },
-      data: {
-        type: data.type,
-        name: data.name,
-        registrationNumber: data.registrationNumber,
-        email: data.email,
-        phone: data.phone,
-        address: data.address,
-        cityId: data.city.id,
-        postalCode: data.postalCode,
-      },
+      data: { ...details, ...location },
     })
 
     return NextResponse.json({ success: true })

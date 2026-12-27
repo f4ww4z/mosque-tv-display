@@ -1,9 +1,21 @@
 "use client"
 
 import Shimmer from "components/Shimmer"
-import moment from "moment"
+import { SignageLang } from "lib/i18n/core"
+import signage from "lib/i18n/signage"
+import moment from "moment-timezone"
 import { useEffect, useRef, useState } from "react"
 import { PrayerTimeResponse } from "types/prayer"
+import { timeToday } from "./time"
+
+const prayerKeys = [
+  "fajr",
+  "syuruk",
+  "dhuhr",
+  "asr",
+  "maghrib",
+  "isha",
+] as const
 
 interface PrayerTimeCardProps {
   theme: string
@@ -48,9 +60,11 @@ const PrayerTimetable = ({
   timeUntilIqamah,
   timeUntilPrayerEnds,
   togglePrayerMode,
+  timezone,
 }: {
   theme: string
-  lang: string
+  lang: SignageLang
+  timezone: string
   prayerTime?: PrayerTimeResponse
   azanAudioPath: string
   timeUntilIqamah: number
@@ -60,12 +74,6 @@ const PrayerTimetable = ({
   const [time, setTime] = useState(new Date())
   const [hasPlayedAudio, setHasPlayedAudio] = useState(false)
   const [shouldFlash, setShouldFlash] = useState(false)
-
-  const ptLabels = {
-    en: ["Fajr", "Syuruk", "Dhuhr", "Asr", "Maghrib", "Isha"],
-    ms: ["Subuh", "Syuruk", "Zohor", "Asar", "Maghrib", "Isyak"],
-    id: ["Subuh", "Syuruk", "Dzuhur", "Ashar", "Maghrib", "Isya"],
-  }
 
   const audioRef = useRef<HTMLAudioElement | null>(null)
 
@@ -86,17 +94,15 @@ const PrayerTimetable = ({
     }
 
     // Check if the current time is equal to any of the prayer times
-    const currentTime = moment(time).format("HH:mm")
-    const ptLabelsEn = ptLabels.en
+    const currentTime = moment(time).tz(timezone).format("HH:mm")
 
-    for (let i = 0; i < ptLabelsEn.length; i++) {
-      if (ptLabelsEn[i].toLowerCase() === "syuruk") {
+    for (const key of prayerKeys) {
+      if (key === "syuruk") {
         // Skip syuruk as it is not a prayer time
         continue
       }
 
-      const ptLabelEn = ptLabelsEn[i]
-      const ptTime = prayerTime[ptLabelEn.toLowerCase()]
+      const ptTime = prayerTime[key]
 
       // console.log(`prayer time: ${ptTime}, current time: ${currentTime}`)
       if (ptTime === currentTime) {
@@ -132,13 +138,9 @@ const PrayerTimetable = ({
       return 0
     }
 
-    const ptLabelsEn = ptLabels.en
-
-    for (let i = ptLabelsEn.length - 1; i >= 0; i--) {
+    for (let i = prayerKeys.length - 1; i >= 0; i--) {
       // If the prayer has started, return the current prayer
-      const ptLabelEn = ptLabelsEn[i]
-
-      const ptTime = moment(prayerTime[ptLabelEn.toLowerCase()], "HH:mm")
+      const ptTime = timeToday(prayerTime[prayerKeys[i]], timezone)
       const hasPrayerStarted = moment(time).isAfter(ptTime)
 
       if (hasPrayerStarted) {
@@ -151,11 +153,9 @@ const PrayerTimetable = ({
 
   return (
     <div className="flex flex-col text-center">
-      {ptLabels[lang].map((ptLabel: string, index: number) => {
+      {prayerKeys.map((key, index) => {
         // A prayer is the current one if its index matches the current prayer index
         const isCurrentPrayer = index === getCurrentPrayerIndex()
-
-        const ptLabelEn = ptLabels.en[index]
 
         // console.log("should flash: ", shouldFlash)
 
@@ -163,8 +163,8 @@ const PrayerTimetable = ({
           <PrayerTimeCard
             key={index}
             theme={theme}
-            ptLabel={ptLabel}
-            time={prayerTime?.[ptLabelEn.toLowerCase()]}
+            ptLabel={signage[lang].prayers[key]}
+            time={prayerTime?.[key]}
             isCurrentPrayer={isCurrentPrayer}
             shouldFlash={shouldFlash}
             loading={!prayerTime}

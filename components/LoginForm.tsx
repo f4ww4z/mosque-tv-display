@@ -2,14 +2,17 @@
 
 import { saveJWTToken } from "lib/auth"
 import fetchJson from "lib/fetchJson"
+import { errorText, useT } from "lib/i18n"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { FormEvent, useEffect, useState } from "react"
 import { EmailPasswordLoginRequest, SessionUser } from "types/user"
 import { ZoomAndFade } from "./Animations"
 import LoadingIndicator from "./LoadingIndicator"
+import LanguageSwitcher from "./Navbars/LanguageSwitcher"
 
 const LoginForm = () => {
+  const t = useT()
   const router = useRouter()
   const [loading, setLoading] = useState(false)
 
@@ -43,7 +46,7 @@ const LoginForm = () => {
   }
 
   const redirectToAdminDashboard = () => {
-    const url = `/admin/dashboard`
+    const url = `/admin/masjids`
     if (window) {
       window.location.href = url
     } else {
@@ -71,9 +74,7 @@ const LoginForm = () => {
 
       await fetchSessionUser()
     } catch (error) {
-      setErrorMessage(
-        error.error || error.message || "Terdapat error yang tidak diketahui."
-      )
+      setErrorMessage(errorText(error, t.login.unknownError))
     }
 
     setLoading(false)
@@ -85,8 +86,9 @@ const LoginForm = () => {
         onSubmit={onSubmit}
         className="flex flex-col items-center w-full gap-2 px-6 py-10"
       >
+        <LanguageSwitcher className="self-end" />
         <h1 className="mb-4 text-4xl font-bold text-center">
-          Log Masuk Pentadbir Masjid
+          {t.login.heading}
         </h1>
 
         {errorMessage && (
@@ -100,13 +102,13 @@ const LoginForm = () => {
             htmlFor="email"
             className="text-lg font-semibold"
           >
-            Email
+            {t.login.email}
           </label>
 
           <input
             id="email"
             type="email"
-            placeholder="Masukkan email pentadbir..."
+            placeholder={t.login.emailPlaceholder}
             className="w-full p-2 text-lg bg-primary-light rounded-xl"
             value={body.email}
             onChange={(e) =>
@@ -120,13 +122,13 @@ const LoginForm = () => {
             htmlFor="password"
             className="text-lg font-semibold"
           >
-            Kata Laluan
+            {t.login.password}
           </label>
 
           <input
             id="password"
             type="password"
-            placeholder="Masukkan kata laluan pentadbir..."
+            placeholder={t.login.passwordPlaceholder}
             className="w-full p-2 text-lg bg-primary-light rounded-xl"
             value={body.password}
             onChange={(e) =>
@@ -140,14 +142,14 @@ const LoginForm = () => {
             href="/"
             className="w-full p-2 text-center transition rounded-xl bg-gray/20 hover:bg-gray/40"
           >
-            Kembali
+            {t.login.back}
           </Link>
           <button
             type="submit"
             className="w-full p-2 text-center transition rounded-xl bg-accent hover:bg-accent/80 disabled:bg-gray disabled:cursor-not-allowed"
             disabled={loading}
           >
-            {loading ? <LoadingIndicator /> : "Log Masuk"}
+            {loading ? <LoadingIndicator /> : t.login.submit}
           </button>
         </div>
       </form>

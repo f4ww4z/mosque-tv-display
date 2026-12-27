@@ -6,6 +6,13 @@ import LoadingIndicator from "components/LoadingIndicator"
 import Modal from "components/Modal"
 import { getJWTToken } from "lib/auth"
 import fetchJson from "lib/fetchJson"
+import {
+  errorText,
+  getUiLang,
+  UI_LANG_HEADER,
+  translateApiError,
+  useT,
+} from "lib/i18n"
 import { formatFileSize, getExtension } from "lib/string"
 import Image from "next/image"
 import Link from "next/link"
@@ -22,6 +29,7 @@ import { CarouselItemDeleteRequest, CarouselSwapRequest } from "types/carousel"
 const maxFileSizeInMb = 50
 
 const MasjidSlideshow = ({ id }: { id: string }) => {
+  const t = useT()
   const [items, setItems] = useState<CarouselItem[]>([])
   const [loading, setLoading] = useState(true)
   const [createNewModalOpen, setCreateNewModalOpen] = useState(false)
@@ -36,9 +44,7 @@ const MasjidSlideshow = ({ id }: { id: string }) => {
 
       setItems(data)
     } catch (error) {
-      toast.error(
-        error.message ?? "Error berlaku semasa mengambil slaid-slaid."
-      )
+      toast.error(errorText(error, t.slideshow.loadError))
     }
 
     setLoading(false)
@@ -53,14 +59,11 @@ const MasjidSlideshow = ({ id }: { id: string }) => {
         }
       )
 
-      toast.success(res.message)
+      toast.success(translateApiError(res.message, getUiLang()))
 
       fetchCarouselData()
     } catch (error) {
-      toast.error(
-        error.message ??
-          "Error berlaku semasa menyembunyikan/menunjukkan semula slaid."
-      )
+      toast.error(errorText(error, t.slideshow.hideError))
     }
   }
 
@@ -70,7 +73,7 @@ const MasjidSlideshow = ({ id }: { id: string }) => {
     }
 
     if (!loading && items.length === 0) {
-      return <p>Tiada slaid ditemui.</p>
+      return <p>{t.slideshow.empty}</p>
     }
 
     return (
@@ -103,7 +106,7 @@ const MasjidSlideshow = ({ id }: { id: string }) => {
               />
             )}
             <div className="flex flex-col p-2 mx-2 text-lg">
-              <span className="text-sm">Tajuk:</span>
+              <span className="text-sm">{t.common.titleColon}</span>
               <span className="font-bold">{item.title}</span>
               <div className="flex flex-wrap items-end gap-2 mt-3">
                 <button
@@ -114,7 +117,7 @@ const MasjidSlideshow = ({ id }: { id: string }) => {
                     {item.hidden ? <GrFormViewHide /> : <BiSolidHide />}
                   </span>
                   <span className="text-base">
-                    {item.hidden ? "Kemukakan" : "Sembunyikan"}
+                    {item.hidden ? t.slideshow.show : t.slideshow.hide}
                   </span>
                 </button>
                 <button
@@ -127,7 +130,7 @@ const MasjidSlideshow = ({ id }: { id: string }) => {
                   <span className="text-2xl py-[3px]">
                     <FaTrash />
                   </span>
-                  <span className="text-base">Padam</span>
+                  <span className="text-base">{t.common.delete}</span>
                 </button>
               </div>
             </div>
@@ -183,13 +186,14 @@ const MasjidSlideshow = ({ id }: { id: string }) => {
         const token = getJWTToken()
 
         if (!token) {
-          throw new Error("Sila log masuk untuk memaut naik slaid ini.")
+          throw new Error(t.slideshow.loginToUpload)
         }
 
         const res = await fetch(`/api/masjid/${id}/carousel`, {
           method: "POST",
           headers: {
             Authorization: `Bearer ${token}`,
+            [UI_LANG_HEADER]: getUiLang(),
           },
           body: formData,
         })
@@ -200,15 +204,13 @@ const MasjidSlideshow = ({ id }: { id: string }) => {
 
         const item = (await res.json()) as CarouselItem
 
-        toast.success(`Slaid "${item.title}" berjaya dimuat naik!`)
+        toast.success(t.slideshow.uploaded(item.title))
 
         fetchCarouselData()
 
         setCreateNewModalOpen(false)
       } catch (error) {
-        toast.error(
-          error.message ?? error.error ?? "Error berlaku semasa membuat slaid."
-        )
+        toast.error(errorText(error, t.slideshow.createError))
       }
 
       setLoadingCreate(false)
@@ -216,13 +218,13 @@ const MasjidSlideshow = ({ id }: { id: string }) => {
 
     return (
       <div className="flex flex-col max-w-screen-sm p-4 rounded-lg lg:w-[512px] bg-primary-darker">
-        <h1 className="mb-4 text-2xl font-bold">Tambah Slaid Baharu</h1>
+        <h1 className="mb-4 text-2xl font-bold">{t.slideshow.createHeading}</h1>
         <form
           className="flex flex-col gap-4"
           onSubmit={handleSubmit}
         >
           <div className="flex flex-col gap-2">
-            <label htmlFor="title">Tajuk</label>
+            <label htmlFor="title">{t.common.title}</label>
             <input
               type="text"
               id="title"
@@ -235,7 +237,7 @@ const MasjidSlideshow = ({ id }: { id: string }) => {
           </div>
           <div className="flex flex-col gap-2">
             <label htmlFor="file">
-              Fail (disyorkan 1080p, max {maxFileSizeInMb}MB)
+              {t.dropzone.fileLabel(maxFileSizeInMb, "1080p")}
             </label>
             <div
               {...getRootProps()}
@@ -266,29 +268,28 @@ const MasjidSlideshow = ({ id }: { id: string }) => {
                   )}
                 </div>
               ) : isDragActive ? (
-                <p>Letak fail disini...</p>
+                <p>{t.dropzone.dropHere}</p>
               ) : fileRejections.length > 0 ? (
                 <p className="font-bold text-error-light">
-                  {fileRejections[0].errors[0].message}
+                  {t.dropzone.error(fileRejections[0].errors[0])}
                 </p>
               ) : (
                 <>
-                  <p>
-                    Letak fail imej atau video di sini, atau klik untuk pilih
-                    fail...
-                  </p>
+                  <p>{t.dropzone.mediaPrompt}</p>
                   <p className="mt-1 font-semibold">
-                    (Max {maxFileSizeInMb}MB)
+                    {t.dropzone.max(maxFileSizeInMb)}
                   </p>
                 </>
               )}
 
               {isDragAccept && (
-                <p className="font-bold text-approveGreen">Fail diterima!</p>
+                <p className="font-bold text-approveGreen">
+                  {t.dropzone.accepted}
+                </p>
               )}
               {isDragReject && (
                 <p className="font-bold text-error-light">
-                  Fail tidak dapat diterima
+                  {t.dropzone.rejected}
                 </p>
               )}
             </div>
@@ -299,7 +300,7 @@ const MasjidSlideshow = ({ id }: { id: string }) => {
             disabled={loadingCreate}
           >
             <span className="text-lg">
-              {loadingCreate ? "Memuat naik..." : "Tambah"}
+              {loadingCreate ? t.common.uploading : t.common.add}
             </span>
           </button>
         </form>
@@ -327,17 +328,13 @@ const MasjidSlideshow = ({ id }: { id: string }) => {
           }
         )
 
-        toast.success(res.message)
+        toast.success(translateApiError(res.message, getUiLang()))
 
         fetchCarouselData()
         setItemToDelete(null)
         setConfirmDeleteModalOpen(false)
       } catch (error) {
-        toast.error(
-          error.message ??
-            error.error ??
-            "Error berlaku semasa memadamkan slaid."
-        )
+        toast.error(errorText(error, t.slideshow.deleteError))
       }
 
       setLoadingDelete(false)
@@ -345,18 +342,18 @@ const MasjidSlideshow = ({ id }: { id: string }) => {
 
     if (!itemToDelete) {
       setConfirmDeleteModalOpen(false)
-      return <p>Item not found.</p>
+      return <p>{t.slideshow.itemNotFound}</p>
     }
 
     return (
       <div className="flex flex-col max-w-screen-sm p-4 text-white rounded-lg w-[512px] bg-primary-light">
-        <h1 className="mb-4 text-2xl font-bold">Pemadaman Slaid</h1>
+        <h1 className="mb-4 text-2xl font-bold">{t.slideshow.deleteHeading}</h1>
         <form
           className="flex flex-col gap-4"
           onSubmit={handleSubmit}
         >
           <p className="text-md">
-            Adakah anda ingin memadamkan slaid&nbsp;
+            {t.slideshow.confirmDelete}&nbsp;
             <span className="font-semibold">
               &quot;{itemToDelete.title}&quot;
             </span>
@@ -383,7 +380,7 @@ const MasjidSlideshow = ({ id }: { id: string }) => {
           )}
 
           <p className="font-semibold text-red-400 text-md">
-            Tindakan ini tidak dapat dibatalkan.
+            {t.common.irreversible}
           </p>
 
           <button
@@ -391,7 +388,7 @@ const MasjidSlideshow = ({ id }: { id: string }) => {
             className="px-4 py-2 ml-auto transition rounded-lg bg-red hover:bg-red/80 flex-nowrap disabled:opacity-30"
             disabled={loadingDelete}
           >
-            <span className="text-md">Padam</span>
+            <span className="text-md">{t.common.delete}</span>
           </button>
         </form>
       </div>
@@ -430,15 +427,11 @@ const MasjidSlideshow = ({ id }: { id: string }) => {
             }
           )
 
-          toast.success(res.message)
+          toast.success(translateApiError(res.message, getUiLang()))
 
           fetchCarouselData()
         } catch (error) {
-          toast.error(
-            error.message ??
-              error.error ??
-              "Error berlaku semasa menukar slaid-slaid."
-          )
+          toast.error(errorText(error, t.slideshow.swapError))
         }
       },
     })
@@ -460,7 +453,7 @@ const MasjidSlideshow = ({ id }: { id: string }) => {
       </Modal>
 
       <ZoomAndFade className="flex flex-col items-center gap-2 mb-4 lg:gap-0 lg:flex-row">
-        <h1 className="text-4xl font-bold">Paparan Slaid</h1>
+        <h1 className="text-4xl font-bold">{t.slideshow.heading}</h1>
         <button
           className="flex items-center gap-1 py-2 pl-3 pr-4 ml-4 transition rounded-lg bg-gray/50 hover:bg-gray/70 flex-nowrap"
           onClick={() => fetchCarouselData()}
@@ -468,7 +461,7 @@ const MasjidSlideshow = ({ id }: { id: string }) => {
           <span className="text-3xl">
             <IoMdRefresh />
           </span>
-          <span className="text-md">Muat semula</span>
+          <span className="text-md">{t.common.reload}</span>
         </button>
         <button
           className="flex items-center gap-1 py-2 pl-3 pr-4 ml-3 transition rounded-lg bg-primary-lighter hover:bg-primary-lighter/80 flex-nowrap"
@@ -477,7 +470,7 @@ const MasjidSlideshow = ({ id }: { id: string }) => {
           <span className="text-3xl">
             <IoMdAdd />
           </span>
-          <span className="text-md">Tambah Baharu</span>
+          <span className="text-md">{t.common.addNew}</span>
         </button>
         <Link
           className="flex items-center gap-1 py-2 pl-3 pr-4 ml-3 transition rounded-lg bg-accent-dark hover:bg-accent-dark/80 flex-nowrap"
@@ -488,7 +481,7 @@ const MasjidSlideshow = ({ id }: { id: string }) => {
           <span className="text-3xl">
             <IoIosExit />
           </span>
-          <span className="text-md">Ke Paparan Digital TV</span>
+          <span className="text-md">{t.common.toSignage}</span>
         </Link>
       </ZoomAndFade>
       <CarouselItems />

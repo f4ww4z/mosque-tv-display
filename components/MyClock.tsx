@@ -1,14 +1,16 @@
 "use client"
 
-import moment from "moment"
+import moment from "moment-timezone"
 import { useState, useEffect } from "react"
 
 const MyClock = ({
   theme,
   hourFormat = 24,
+  timezone = "Asia/Kuala_Lumpur",
 }: {
   theme: string
   hourFormat?: number
+  timezone?: string
 }) => {
   const [time, setTime] = useState(new Date())
 
@@ -20,10 +22,9 @@ const MyClock = ({
   }, [])
 
   const is12Hour = hourFormat === 12
-  const timeString = moment(time)
-    .utcOffset(8)
-    .format(is12Hour ? "hh:mm" : "HH:mm")
-  const period = is12Hour ? moment(time).utcOffset(8).format("A") : null
+  const zoned = moment(time).tz(timezone).locale("en")
+  const timeString = zoned.format(is12Hour ? "hh:mm" : "HH:mm")
+  const period = is12Hour ? zoned.format("A") : null
 
   return (
     <div

@@ -6,6 +6,13 @@ import Modal from "components/Modal"
 import { getPrayerImageFieldName } from "lib/azanUtils"
 import { getJWTToken } from "lib/auth"
 import fetchJson from "lib/fetchJson"
+import {
+  errorText,
+  getUiLang,
+  UI_LANG_HEADER,
+  translateApiError,
+  useT,
+} from "lib/i18n"
 import { formatFileSize } from "lib/string"
 import Image from "next/image"
 import Link from "next/link"
@@ -20,19 +27,19 @@ const maxFileSizeInMb = 10
 
 interface PrayerInfo {
   key: PrayerName
-  label: string
   labelEn: string
 }
 
 const prayers: PrayerInfo[] = [
-  { key: "fajr", label: "Subuh", labelEn: "Fajr" },
-  { key: "dhuhr", label: "Zohor", labelEn: "Dhuhr" },
-  { key: "asr", label: "Asar", labelEn: "Asr" },
-  { key: "maghrib", label: "Maghrib", labelEn: "Maghrib" },
-  { key: "isha", label: "Isyak", labelEn: "Isha" },
+  { key: "fajr", labelEn: "Fajr" },
+  { key: "dhuhr", labelEn: "Dhuhr" },
+  { key: "asr", labelEn: "Asr" },
+  { key: "maghrib", labelEn: "Maghrib" },
+  { key: "isha", labelEn: "Isha" },
 ]
 
 const MasjidAzanImages = ({ id }: { id: string }) => {
+  const t = useT()
   const [azanImages, setAzanImages] = useState<AzanImagesResponse | null>(null)
   const [loading, setLoading] = useState(true)
   const [uploadModalOpen, setUploadModalOpen] = useState(false)
@@ -49,9 +56,7 @@ const MasjidAzanImages = ({ id }: { id: string }) => {
 
       setAzanImages(data)
     } catch (error) {
-      toast.error(
-        error.message ?? "Error berlaku semasa mengambil imej-imej azan."
-      )
+      toast.error(errorText(error, t.azanImages.loadError))
     }
 
     setLoading(false)
@@ -98,13 +103,14 @@ const MasjidAzanImages = ({ id }: { id: string }) => {
         const token = getJWTToken()
 
         if (!token) {
-          throw new Error("Sila log masuk untuk memuat naik imej ini.")
+          throw new Error(t.azanImages.loginToUpload)
         }
 
         const res = await fetch(`/api/masjid/${id}/azan-images`, {
           method: "POST",
           headers: {
             Authorization: `Bearer ${token}`,
+            [UI_LANG_HEADER]: getUiLang(),
           },
           body: formData,
         })
@@ -115,7 +121,7 @@ const MasjidAzanImages = ({ id }: { id: string }) => {
 
         const result = await res.json()
 
-        toast.success(result.message)
+        toast.success(translateApiError(result.message, getUiLang()))
 
         fetchAzanImages()
 
@@ -123,24 +129,20 @@ const MasjidAzanImages = ({ id }: { id: string }) => {
         setFile(null)
         setSelectedPrayer(null)
       } catch (error) {
-        toast.error(
-          error.message ??
-            error.error ??
-            "Error berlaku semasa memuat naik imej azan."
-        )
+        toast.error(errorText(error, t.azanImages.uploadError))
       }
 
       setLoadingUpload(false)
     }
 
     if (!selectedPrayer) {
-      return <p>Prayer not selected.</p>
+      return <p>{t.azanImages.notSelected}</p>
     }
 
     return (
       <div className="flex flex-col max-w-screen-sm p-4 rounded-lg lg:w-[512px] bg-primary-darker">
         <h1 className="mb-4 text-2xl font-bold">
-          Muat Naik Imej Azan - {selectedPrayer.label}
+          {t.azanImages.uploadHeading(t.prayers[selectedPrayer.key])}
         </h1>
         <form
           className="flex flex-col gap-4"
@@ -148,7 +150,7 @@ const MasjidAzanImages = ({ id }: { id: string }) => {
         >
           <div className="flex flex-col gap-2">
             <label htmlFor="file">
-              Fail (disyorkan 1920x1080, max {maxFileSizeInMb}MB)
+              {t.dropzone.fileLabel(maxFileSizeInMb, "1920x1080")}
             </label>
             <div
               {...getRootProps()}
@@ -169,26 +171,28 @@ const MasjidAzanImages = ({ id }: { id: string }) => {
                   />
                 </div>
               ) : isDragActive ? (
-                <p>Letak fail disini...</p>
+                <p>{t.dropzone.dropHere}</p>
               ) : fileRejections.length > 0 ? (
                 <p className="font-bold text-error-light">
-                  {fileRejections[0].errors[0].message}
+                  {t.dropzone.error(fileRejections[0].errors[0])}
                 </p>
               ) : (
                 <>
-                  <p>Letak fail imej di sini, atau klik untuk pilih fail...</p>
+                  <p>{t.dropzone.imagePrompt}</p>
                   <p className="mt-1 font-semibold">
-                    (Max {maxFileSizeInMb}MB)
+                    {t.dropzone.max(maxFileSizeInMb)}
                   </p>
                 </>
               )}
 
               {isDragAccept && (
-                <p className="font-bold text-approveGreen">Fail diterima!</p>
+                <p className="font-bold text-approveGreen">
+                  {t.dropzone.accepted}
+                </p>
               )}
               {isDragReject && (
                 <p className="font-bold text-error-light">
-                  Fail tidak dapat diterima
+                  {t.dropzone.rejected}
                 </p>
               )}
             </div>
@@ -199,7 +203,7 @@ const MasjidAzanImages = ({ id }: { id: string }) => {
             disabled={loadingUpload || !file}
           >
             <span className="text-lg">
-              {loadingUpload ? "Memuat naik..." : "Muat Naik"}
+              {loadingUpload ? t.common.uploading : t.common.upload}
             </span>
           </button>
         </form>
@@ -227,24 +231,20 @@ const MasjidAzanImages = ({ id }: { id: string }) => {
           }
         )
 
-        toast.success(res.message)
+        toast.success(translateApiError(res.message, getUiLang()))
 
         fetchAzanImages()
         setSelectedPrayer(null)
         setDeleteModalOpen(false)
       } catch (error) {
-        toast.error(
-          error.message ??
-            error.error ??
-            "Error berlaku semasa memadamkan imej azan."
-        )
+        toast.error(errorText(error, t.azanImages.deleteError))
       }
 
       setLoadingDelete(false)
     }
 
     if (!selectedPrayer) {
-      return <p>Prayer not selected.</p>
+      return <p>{t.azanImages.notSelected}</p>
     }
 
     const imageFieldKey = getPrayerImageFieldName(
@@ -254,27 +254,32 @@ const MasjidAzanImages = ({ id }: { id: string }) => {
 
     return (
       <div className="flex flex-col max-w-screen-sm p-4 text-white rounded-lg w-[512px] bg-primary-light">
-        <h1 className="mb-4 text-2xl font-bold">Pemadaman Imej Azan</h1>
+        <h1 className="mb-4 text-2xl font-bold">
+          {t.azanImages.deleteHeading}
+        </h1>
         <form
           className="flex flex-col gap-4"
           onSubmit={handleSubmit}
         >
           <p className="text-md">
-            Adakah anda ingin memadamkan imej azan untuk waktu&nbsp;
-            <span className="font-semibold">{selectedPrayer.label}</span>?
+            {t.azanImages.confirmDelete}&nbsp;
+            <span className="font-semibold">
+              {t.prayers[selectedPrayer.key]}
+            </span>
+            ?
           </p>
           {imageFileName && (
             <Image
               className="w-full h-auto"
               src={`/api/masjid/${id}/azan-images/${imageFileName}`}
-              alt={`Azan ${selectedPrayer.label}`}
+              alt={`Azan ${t.prayers[selectedPrayer.key]}`}
               width={1920}
               height={1080}
             />
           )}
 
           <p className="font-semibold text-red-400 text-md">
-            Tindakan ini tidak dapat dibatalkan.
+            {t.common.irreversible}
           </p>
 
           <button
@@ -282,7 +287,7 @@ const MasjidAzanImages = ({ id }: { id: string }) => {
             className="px-4 py-2 ml-auto transition rounded-lg bg-red hover:bg-red/80 flex-nowrap disabled:opacity-30"
             disabled={loadingDelete}
           >
-            <span className="text-md">Padam</span>
+            <span className="text-md">{t.common.delete}</span>
           </button>
         </form>
       </div>
@@ -317,7 +322,7 @@ const MasjidAzanImages = ({ id }: { id: string }) => {
       </Modal>
 
       <ZoomAndFade className="flex flex-col items-center gap-2 mb-4 lg:gap-0 lg:flex-row">
-        <h1 className="text-4xl font-bold">Imej Azan</h1>
+        <h1 className="text-4xl font-bold">{t.azanImages.heading}</h1>
         <button
           className="flex items-center gap-1 py-2 pl-3 pr-4 ml-4 transition rounded-lg bg-gray/50 hover:bg-gray/70 flex-nowrap"
           onClick={() => fetchAzanImages()}
@@ -325,7 +330,7 @@ const MasjidAzanImages = ({ id }: { id: string }) => {
           <span className="text-3xl">
             <IoMdRefresh />
           </span>
-          <span className="text-md">Muat semula</span>
+          <span className="text-md">{t.common.reload}</span>
         </button>
         <Link
           className="flex items-center gap-1 py-2 pl-3 pr-4 ml-3 transition rounded-lg bg-accent-dark hover:bg-accent-dark/80 flex-nowrap"
@@ -336,7 +341,7 @@ const MasjidAzanImages = ({ id }: { id: string }) => {
           <span className="text-3xl">
             <IoIosExit />
           </span>
-          <span className="text-md">Ke Paparan Digital TV</span>
+          <span className="text-md">{t.common.toSignage}</span>
         </Link>
       </ZoomAndFade>
 
@@ -356,18 +361,20 @@ const MasjidAzanImages = ({ id }: { id: string }) => {
                     <Image
                       className="object-contain w-full h-full"
                       src={`/api/masjid/${id}/azan-images/${imageFileName}`}
-                      alt={`Azan ${prayer.label}`}
+                      alt={`Azan ${t.prayers[prayer.key]}`}
                       width={640}
                       height={480}
                     />
                   ) : (
                     <div className="flex items-center justify-center w-full h-full text-gray-400">
-                      <p>Tiada imej</p>
+                      <p>{t.azanImages.noImage}</p>
                     </div>
                   )}
                 </div>
                 <div className="flex flex-col p-4 text-white">
-                  <h3 className="mb-2 text-xl font-bold">{prayer.label}</h3>
+                  <h3 className="mb-2 text-xl font-bold">
+                    {t.prayers[prayer.key]}
+                  </h3>
                   <p className="mb-3 text-sm text-gray-300">{prayer.labelEn}</p>
                   <div className="flex gap-2">
                     <button
@@ -378,10 +385,13 @@ const MasjidAzanImages = ({ id }: { id: string }) => {
                       }}
                     >
                       <FaUpload />
-                      <span>{imageFileName ? "Tukar" : "Muat Naik"}</span>
+                      <span>
+                        {imageFileName ? t.azanImages.change : t.common.upload}
+                      </span>
                     </button>
                     {imageFileName && (
                       <button
+                        title={t.common.delete}
                         className="flex items-center justify-center gap-2 px-3 py-2 transition rounded-lg bg-red-light/40 hover:bg-red-light"
                         onClick={() => {
                           setSelectedPrayer(prayer)

@@ -35,21 +35,6 @@ export function getPrayerImageFieldName(
 }
 
 /**
- * Prayer name mapping for Malay to English and vice versa
- */
-export const PRAYER_NAME_MAP: { [key: string]: PrayerName } = {
-  subuh: "fajr",
-  fajr: "fajr",
-  zohor: "dhuhr",
-  dhuhr: "dhuhr",
-  asar: "asr",
-  asr: "asr",
-  maghrib: "maghrib",
-  isyak: "isha",
-  isha: "isha",
-}
-
-/**
  * Gets the current azan image filename for a specific prayer from settings
  * @param settings - MasjidSettings object
  * @param prayerName - The prayer name

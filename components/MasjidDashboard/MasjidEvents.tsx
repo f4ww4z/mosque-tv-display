@@ -5,6 +5,7 @@ import LoadingIndicator from "components/LoadingIndicator"
 import Modal from "components/Modal"
 import { getJWTToken } from "lib/auth"
 import fetchJson from "lib/fetchJson"
+import { errorText, getUiLang, UI_LANG_HEADER, useT } from "lib/i18n"
 import { formatFileSize, getExtension } from "lib/string"
 import Image from "next/image"
 import { useEffect, useState } from "react"
@@ -26,6 +27,7 @@ import {
 const maxFileSizeInMb = 50
 
 const MasjidEvents = ({ id }: { id: string }) => {
+  const t = useT()
   const [data, setData] = useState<MasjidAndBriefEventsResponse>()
   const [loading, setLoading] = useState(true)
   const [createNewModalOpen, setCreateNewModalOpen] = useState(false)
@@ -44,9 +46,7 @@ const MasjidEvents = ({ id }: { id: string }) => {
 
       setData(data)
     } catch (error) {
-      toast.error(
-        error.message ?? "Error berlaku semasa mengambil aktiviti-aktiviti."
-      )
+      toast.error(errorText(error, t.events.loadError))
     }
 
     setLoading(false)
@@ -58,7 +58,7 @@ const MasjidEvents = ({ id }: { id: string }) => {
     }
 
     if (!loading && data.events.length === 0) {
-      return <p>Tiada aktiviti-aktiviti ditemui.</p>
+      return <p>{t.events.empty}</p>
     }
 
     return (
@@ -69,7 +69,7 @@ const MasjidEvents = ({ id }: { id: string }) => {
             className="relative flex items-center py-4 overflow-hidden text-white transition bg-primary hover:bg-primary-light w-[480px] hover:cursor-pointer rounded-2xl"
           >
             <div className="flex flex-col p-2 mx-2 text-lg">
-              <span className="text-sm">Tajuk:</span>
+              <span className="text-sm">{t.common.titleColon}</span>
               <span className="mb-2 text-2xl font-bold">{item.title}</span>
               {item.firstPicture &&
                 (["mp4", "mov", "avi"].includes(
@@ -108,7 +108,7 @@ const MasjidEvents = ({ id }: { id: string }) => {
                   <span className="text-3xl">
                     <MdEdit />
                   </span>
-                  <span className="text-base">Kemaskini</span>
+                  <span className="text-base">{t.common.update}</span>
                 </button>
                 <button
                   className="flex items-center gap-1 px-3 py-2 transition rounded-lg bg-primary-lighter/40 hover:bg-primary-lighter flex-nowrap"
@@ -124,7 +124,7 @@ const MasjidEvents = ({ id }: { id: string }) => {
                   <span className="text-3xl">
                     <BiSolidImageAdd />
                   </span>
-                  <span className="text-base">Muat naik gambar</span>
+                  <span className="text-base">{t.common.uploadPicture}</span>
                 </button>
                 <button
                   className="flex items-center gap-1 px-3 py-2 transition rounded-lg bg-red-light/40 hover:bg-red-light flex-nowrap"
@@ -140,7 +140,7 @@ const MasjidEvents = ({ id }: { id: string }) => {
                   <span className="text-2xl py-[3px]">
                     <FaTrash />
                   </span>
-                  <span className="text-base">Padam</span>
+                  <span className="text-base">{t.common.delete}</span>
                 </button>
               </div>
             </div>
@@ -172,21 +172,13 @@ const MasjidEvents = ({ id }: { id: string }) => {
           body: JSON.stringify(newEvent),
         })
 
-        toast.success("Aktiviti berjaya ditambah!")
+        toast.success(t.events.added)
 
         fetchData()
         setCreateNewModalOpen(false)
       } catch (error) {
-        setErrorMessage(
-          error.message ??
-            error.error ??
-            "Error berlaku semasa membuat aktiviti baharu."
-        )
-        toast.error(
-          error.message ??
-            error.error ??
-            "Error berlaku semasa membuat aktiviti baharu."
-        )
+        setErrorMessage(errorText(error, t.events.addError))
+        toast.error(errorText(error, t.events.addError))
       }
 
       setLoadingCreate(false)
@@ -194,7 +186,7 @@ const MasjidEvents = ({ id }: { id: string }) => {
 
     return (
       <div className="flex flex-col max-w-screen-sm p-4 rounded-lg w-80 lg:w-[512px] bg-primary-darker">
-        <h1 className="mb-4 text-2xl font-bold">Tambah Aktiviti Baharu</h1>
+        <h1 className="mb-4 text-2xl font-bold">{t.events.createHeading}</h1>
 
         {errorMessage && (
           <p className="mb-4 text-lg text-error-light">{errorMessage}</p>
@@ -205,14 +197,14 @@ const MasjidEvents = ({ id }: { id: string }) => {
           onSubmit={handleSubmit}
         >
           <div className="flex flex-col gap-2">
-            <label htmlFor="title">Tajuk</label>
+            <label htmlFor="title">{t.common.title}</label>
             <input
               type="text"
               id="title"
               name="title"
               className="p-2 text-md rounded-xl bg-primary-light"
               required
-              placeholder="Contoh: Program Tadarus"
+              placeholder={t.events.titlePlaceholder}
               value={newEvent.title}
               onChange={(e) =>
                 setNewEvent({ ...newEvent, title: e.target.value })
@@ -221,13 +213,13 @@ const MasjidEvents = ({ id }: { id: string }) => {
           </div>
 
           <div className="flex flex-col gap-2">
-            <label htmlFor="description">Penerangan</label>
+            <label htmlFor="description">{t.common.description}</label>
             <textarea
               id="description"
               name="description"
               className="p-2 text-md rounded-xl bg-primary-light"
               required
-              placeholder="Contoh: Program tadarus akan diadakan setiap malam Jumaat."
+              placeholder={t.events.descriptionPlaceholder}
               value={newEvent.description}
               onChange={(e) =>
                 setNewEvent({ ...newEvent, description: e.target.value })
@@ -236,14 +228,14 @@ const MasjidEvents = ({ id }: { id: string }) => {
           </div>
 
           <div className="flex flex-col gap-2">
-            <label htmlFor="location">Tempat</label>
+            <label htmlFor="location">{t.events.place}</label>
             <input
               type="text"
               id="location"
               name="location"
               className="p-2 text-md rounded-xl bg-primary-light"
               required
-              placeholder="Contoh: Block A, Surau Al-Muttaqin, MSQ"
+              placeholder={t.events.placePlaceholder}
               value={newEvent.location}
               onChange={(e) =>
                 setNewEvent({ ...newEvent, location: e.target.value })
@@ -252,7 +244,7 @@ const MasjidEvents = ({ id }: { id: string }) => {
           </div>
 
           <div className="flex flex-col gap-2">
-            <label htmlFor="startDate">Tarikh Bermula</label>
+            <label htmlFor="startDate">{t.events.startDate}</label>
             <input
               type="date"
               id="startDate"
@@ -276,7 +268,7 @@ const MasjidEvents = ({ id }: { id: string }) => {
           </div>
 
           <div className="flex flex-col gap-2">
-            <label htmlFor="endDate">Tarikh Tamat</label>
+            <label htmlFor="endDate">{t.events.endDate}</label>
             <input
               type="date"
               id="endDate"
@@ -300,7 +292,7 @@ const MasjidEvents = ({ id }: { id: string }) => {
           </div>
 
           <div className="flex flex-col gap-2">
-            <label htmlFor="startTime">Masa Bermula</label>
+            <label htmlFor="startTime">{t.events.startTime}</label>
             <input
               type="time"
               id="startTime"
@@ -328,7 +320,7 @@ const MasjidEvents = ({ id }: { id: string }) => {
           </div>
 
           <div className="flex flex-col gap-2">
-            <label htmlFor="endTime">Masa Tamat</label>
+            <label htmlFor="endTime">{t.events.endTime}</label>
             <input
               type="time"
               id="endTime"
@@ -361,7 +353,7 @@ const MasjidEvents = ({ id }: { id: string }) => {
             disabled={loadingCreate}
           >
             <span className="text-lg">
-              {loadingCreate ? "Memuat naik..." : "Tambah"}
+              {loadingCreate ? t.common.uploading : t.common.add}
             </span>
           </button>
         </form>
@@ -391,21 +383,13 @@ const MasjidEvents = ({ id }: { id: string }) => {
           body: JSON.stringify(event),
         })
 
-        toast.success("Aktiviti berjaya dikemaskini!")
+        toast.success(t.events.updated)
 
         fetchData()
         setUpdateModalOpen(false)
       } catch (error) {
-        setErrorMessage(
-          error.message ??
-            error.error ??
-            "Error berlaku semasa kemasikini aktiviti."
-        )
-        toast.error(
-          error.message ??
-            error.error ??
-            "Error berlaku semasa kemasikini aktiviti."
-        )
+        setErrorMessage(errorText(error, t.events.updateError))
+        toast.error(errorText(error, t.events.updateError))
       }
 
       setLoadingUpdate(false)
@@ -413,12 +397,12 @@ const MasjidEvents = ({ id }: { id: string }) => {
 
     if (!selectedItem) {
       setUpdateModalOpen(false)
-      return <p>Aktiviti tidak ditemui.</p>
+      return <p>{t.events.notFound}</p>
     }
 
     return (
       <div className="flex flex-col max-w-screen-sm p-4 rounded-lg w-[512px] bg-primary-darker">
-        <h1 className="mb-4 text-2xl font-bold">Kemaskini Aktiviti</h1>
+        <h1 className="mb-4 text-2xl font-bold">{t.events.updateHeading}</h1>
 
         {errorMessage && (
           <p className="mb-4 text-lg text-error-light">{errorMessage}</p>
@@ -429,27 +413,27 @@ const MasjidEvents = ({ id }: { id: string }) => {
           onSubmit={handleSubmit}
         >
           <div className="flex flex-col gap-2">
-            <label htmlFor="title">Tajuk</label>
+            <label htmlFor="title">{t.common.title}</label>
             <input
               type="text"
               id="title"
               name="title"
               className="p-2 text-md rounded-xl bg-primary-light"
               required
-              placeholder="Contoh: Program Tadarus"
+              placeholder={t.events.titlePlaceholder}
               value={event.title}
               onChange={(e) => setEvent({ ...event, title: e.target.value })}
             />
           </div>
 
           <div className="flex flex-col gap-2">
-            <label htmlFor="description">Penerangan</label>
+            <label htmlFor="description">{t.common.description}</label>
             <textarea
               id="description"
               name="description"
               className="p-2 text-md rounded-xl bg-primary-light"
               required
-              placeholder="Contoh: Program tadarus akan diadakan setiap malam Jumaat."
+              placeholder={t.events.descriptionPlaceholder}
               value={event.description}
               onChange={(e) =>
                 setEvent({ ...event, description: e.target.value })
@@ -458,21 +442,21 @@ const MasjidEvents = ({ id }: { id: string }) => {
           </div>
 
           <div className="flex flex-col gap-2">
-            <label htmlFor="location">Tempat</label>
+            <label htmlFor="location">{t.events.place}</label>
             <input
               type="text"
               id="location"
               name="location"
               className="p-2 text-md rounded-xl bg-primary-light"
               required
-              placeholder="Contoh: Block A, Surau Al-Muttaqin, MSQ"
+              placeholder={t.events.placePlaceholder}
               value={event.location}
               onChange={(e) => setEvent({ ...event, location: e.target.value })}
             />
           </div>
 
           <div className="flex flex-col gap-2">
-            <label htmlFor="startDate">Tarikh Bermula</label>
+            <label htmlFor="startDate">{t.events.startDate}</label>
             <input
               type="date"
               id="startDate"
@@ -490,7 +474,7 @@ const MasjidEvents = ({ id }: { id: string }) => {
           </div>
 
           <div className="flex flex-col gap-2">
-            <label htmlFor="endDate">Tarikh Tamat</label>
+            <label htmlFor="endDate">{t.events.endDate}</label>
             <input
               type="date"
               id="endDate"
@@ -508,7 +492,7 @@ const MasjidEvents = ({ id }: { id: string }) => {
           </div>
 
           <div className="flex flex-col gap-2">
-            <label htmlFor="startTime">Masa Bermula</label>
+            <label htmlFor="startTime">{t.events.startTime}</label>
             <input
               type="time"
               id="startTime"
@@ -528,7 +512,7 @@ const MasjidEvents = ({ id }: { id: string }) => {
           </div>
 
           <div className="flex flex-col gap-2">
-            <label htmlFor="endTime">Masa Tamat</label>
+            <label htmlFor="endTime">{t.events.endTime}</label>
             <input
               type="time"
               id="endTime"
@@ -553,7 +537,7 @@ const MasjidEvents = ({ id }: { id: string }) => {
             disabled={loadingUpdate}
           >
             <span className="text-lg">
-              {loadingUpdate ? "Memuat naik maklumat..." : "Kemaskini"}
+              {loadingUpdate ? t.common.uploadingInfo : t.common.update}
             </span>
           </button>
         </form>
@@ -602,7 +586,7 @@ const MasjidEvents = ({ id }: { id: string }) => {
         const token = getJWTToken()
 
         if (!token) {
-          throw new Error("Sila log masuk untuk memaut naik maklumat ini.")
+          throw new Error(t.common.loginToUpload)
         }
 
         const res = await fetch(
@@ -611,6 +595,7 @@ const MasjidEvents = ({ id }: { id: string }) => {
             method: "POST",
             headers: {
               Authorization: `Bearer ${token}`,
+              [UI_LANG_HEADER]: getUiLang(),
             },
             body: formData,
           }
@@ -622,18 +607,12 @@ const MasjidEvents = ({ id }: { id: string }) => {
 
         await res.json()
 
-        toast.success(
-          `Gambar untuk aktiviti "${selectedItem.title}" berjaya dimuat naik!`
-        )
+        toast.success(t.events.pictureUploaded(selectedItem.title))
 
         fetchData()
         setUploadPictureModalOpen(false)
       } catch (error) {
-        toast.error(
-          error.message ??
-            error.error ??
-            "Error berlaku semasa memuat naik gambar."
-        )
+        toast.error(errorText(error, t.common.uploadPictureError))
       }
 
       setLoadingCreate(false)
@@ -641,25 +620,26 @@ const MasjidEvents = ({ id }: { id: string }) => {
 
     if (!selectedItem) {
       setUploadPictureModalOpen(false)
-      return <p>Aktiviti tidak ditemui.</p>
+      return <p>{t.events.notFound}</p>
     }
 
     return (
       <div className="flex flex-col max-w-screen-sm p-4 rounded-lg w-[512px] bg-primary-darker">
-        <h1 className="mb-4 text-2xl font-bold">Muat Naik Gambar Baharu</h1>
+        <h1 className="mb-4 text-2xl font-bold">{t.common.uploadNewPicture}</h1>
         <form
           className="flex flex-col gap-4"
           onSubmit={handleSubmit}
         >
           <p>
-            Muat naik gambar untuk aktiviti<br></br>
+            {t.events.pictureFor}
+            <br></br>
             <span className="text-2xl italic font-bold">
               &quot;{selectedItem.title}&quot;
             </span>
           </p>
           <div className="flex flex-col gap-2">
             <label htmlFor="file">
-              Fail (disyorkan 1080p, max {maxFileSizeInMb}MB)
+              {t.dropzone.fileLabel(maxFileSizeInMb, "1080p")}
             </label>
             <div
               {...getRootProps()}
@@ -690,29 +670,28 @@ const MasjidEvents = ({ id }: { id: string }) => {
                   )}
                 </div>
               ) : isDragActive ? (
-                <p>Letak fail disini...</p>
+                <p>{t.dropzone.dropHere}</p>
               ) : fileRejections.length > 0 ? (
                 <p className="font-bold text-error-light">
-                  {fileRejections[0].errors[0].message}
+                  {t.dropzone.error(fileRejections[0].errors[0])}
                 </p>
               ) : (
                 <>
-                  <p>
-                    Letak fail imej atau video di sini, atau klik untuk pilih
-                    fail...
-                  </p>
+                  <p>{t.dropzone.mediaPrompt}</p>
                   <p className="mt-1 font-semibold">
-                    (Max {maxFileSizeInMb}MB)
+                    {t.dropzone.max(maxFileSizeInMb)}
                   </p>
                 </>
               )}
 
               {isDragAccept && (
-                <p className="font-bold text-approveGreen">Fail diterima!</p>
+                <p className="font-bold text-approveGreen">
+                  {t.dropzone.accepted}
+                </p>
               )}
               {isDragReject && (
                 <p className="font-bold text-error-light">
-                  Fail tidak dapat diterima
+                  {t.dropzone.rejected}
                 </p>
               )}
             </div>
@@ -723,7 +702,7 @@ const MasjidEvents = ({ id }: { id: string }) => {
             disabled={loadingCreate}
           >
             <span className="text-lg">
-              {loadingCreate ? "Memuat naik..." : "Muat Naik"}
+              {loadingCreate ? t.common.uploading : t.common.upload}
             </span>
           </button>
         </form>
@@ -748,17 +727,13 @@ const MasjidEvents = ({ id }: { id: string }) => {
           body: JSON.stringify(data),
         })
 
-        toast.success("Aktiviti berjaya dipadamkan!")
+        toast.success(t.events.deleted)
 
         fetchData()
         setSelectedItem(null)
         setConfirmDeleteModalOpen(false)
       } catch (error) {
-        toast.error(
-          error.message ??
-            error.error ??
-            "Error berlaku semasa memadamkan aktiviti."
-        )
+        toast.error(errorText(error, t.events.deleteError))
       }
 
       setLoadingDelete(false)
@@ -766,18 +741,19 @@ const MasjidEvents = ({ id }: { id: string }) => {
 
     if (!selectedItem) {
       setConfirmDeleteModalOpen(false)
-      return <p>Aktiviti tidak ditemui.</p>
+      return <p>{t.events.notFound}</p>
     }
 
     return (
       <div className="flex flex-col max-w-screen-sm p-4 text-white rounded-lg w-[512px] bg-primary-light">
-        <h1 className="mb-4 text-2xl font-bold">Pemadaman Aktiviti</h1>
+        <h1 className="mb-4 text-2xl font-bold">{t.events.deleteHeading}</h1>
         <form
           className="flex flex-col gap-4"
           onSubmit={handleSubmit}
         >
           <p className="text-md">
-            Adakah anda ingin memadamkan aktiviti<br></br>&nbsp;
+            {t.events.confirmDelete}
+            <br></br>&nbsp;
             <span className="text-xl font-semibold">
               &quot;{selectedItem.title}&quot;
             </span>
@@ -805,7 +781,7 @@ const MasjidEvents = ({ id }: { id: string }) => {
             ))}
 
           <p className="font-semibold text-red-400 text-md">
-            Tindakan ini tidak dapat dibatalkan.
+            {t.common.irreversible}
           </p>
 
           <button
@@ -813,7 +789,7 @@ const MasjidEvents = ({ id }: { id: string }) => {
             className="px-4 py-2 ml-auto transition rounded-lg bg-red hover:bg-red/80 flex-nowrap disabled:opacity-30"
             disabled={loadingDelete}
           >
-            <span className="text-md">Padam</span>
+            <span className="text-md">{t.common.delete}</span>
           </button>
         </form>
       </div>
@@ -852,9 +828,7 @@ const MasjidEvents = ({ id }: { id: string }) => {
       </Modal>
 
       <ZoomAndFade className="flex flex-col w-full mb-4">
-        <h1 className="w-full mb-4 text-4xl font-bold">
-          Aktiviti-aktiviti / Program Masjid
-        </h1>
+        <h1 className="w-full mb-4 text-4xl font-bold">{t.events.heading}</h1>
         <div className="flex items-center justify-between">
           <button
             className="flex items-center gap-1 py-2 pl-3 pr-4 transition rounded-lg bg-gray/50 hover:bg-gray/70 flex-nowrap"
@@ -863,7 +837,7 @@ const MasjidEvents = ({ id }: { id: string }) => {
             <span className="text-3xl">
               <IoMdRefresh />
             </span>
-            <span className="text-md">Muat semula</span>
+            <span className="text-md">{t.common.reload}</span>
           </button>
           <button
             className="flex items-center gap-1 py-2 pl-3 pr-4 ml-3 transition rounded-lg bg-primary-lighter hover:bg-primary-lighter/80 flex-nowrap"
@@ -872,7 +846,7 @@ const MasjidEvents = ({ id }: { id: string }) => {
             <span className="text-3xl">
               <IoMdAdd />
             </span>
-            <span className="text-md">Tambah Baharu</span>
+            <span className="text-md">{t.common.addNew}</span>
           </button>
         </div>
       </ZoomAndFade>

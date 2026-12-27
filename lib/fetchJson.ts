@@ -1,4 +1,5 @@
 import { getJWTToken } from "./auth"
+import { getUiLang, UI_LANG_HEADER } from "./i18n/core"
 
 export class FetchError extends Error {
   response: Response
@@ -34,7 +35,10 @@ export default async function fetchJson<JSON = unknown>(
   input: RequestInfo,
   init?: RequestInit
 ): Promise<JSON> {
-  const headers = { "Content-Type": "application/json" }
+  const headers = {
+    "Content-Type": "application/json",
+    [UI_LANG_HEADER]: getUiLang(),
+  }
 
   const token = getJWTToken()
   if (token) {
@@ -42,8 +46,8 @@ export default async function fetchJson<JSON = unknown>(
   }
 
   const response = await fetch(input, {
-    headers,
     ...init,
+    headers: { ...headers, ...(init?.headers as Record<string, string>) },
   })
 
   // if the server replies, there's always some data in json
@@ -57,7 +61,8 @@ export default async function fetchJson<JSON = unknown>(
   }
 
   throw new FetchError({
-    message: response.statusText,
+    // statusText is empty over HTTP/2, so prefer the message in the body
+    message: data?.error || response.statusText,
     response,
     data,
   })

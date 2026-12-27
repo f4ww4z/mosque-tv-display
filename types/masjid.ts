@@ -1,4 +1,29 @@
-import { MasjidType } from "@prisma/client"
+import { MasjidType, PrayerMethod } from "@prisma/client"
+
+export type LocationValue =
+  | { method: "JAKIM"; cityId: number; label: string }
+  | {
+      method: "MUHAMMADIYAH"
+      label: string
+      latitude: number
+      longitude: number
+    }
+
+export interface LocationOption {
+  value: string
+  label: string
+  location: LocationValue
+}
+
+export interface LocationGroup {
+  label: string // "Malaysia (JAKIM)", "Indonesia (Muhammadiyah)"
+  options: LocationOption[]
+}
+
+export interface LocationsResponse {
+  groups: LocationGroup[]
+  khgtUnavailable: boolean
+}
 
 export interface BriefMasjidResponse {
   id: string
@@ -30,7 +55,10 @@ export interface MasjidProfileResponse {
   city: {
     id: number
     name: string
-  }
+  } | null
+  location: LocationValue | null
+  timezone: string
+  prayerMethod: PrayerMethod
   zones: ZoneWithCitiesResponse[]
   postalCode: string
 }
@@ -42,10 +70,11 @@ export interface MasjidProfileUpdateRequest {
   email: string
   phone: string
   address: string
-  city: {
+  city?: {
     id: number
     name: string
-  }
+  } | null // old clients
+  location?: LocationValue | null
   postalCode: string
 }
 
@@ -76,6 +105,9 @@ export interface MasjidSettingsResponse {
   name: string
   city: string
   countryCode: string
+  timezone: string
+  prayerMethod: PrayerMethod
+  locationKey: string
   settings: MasjidSettingsUpdateRequest
 }
 
@@ -87,4 +119,48 @@ export interface MasjidWorldClocksResponse {
 export interface MasjidWorldClocksSettingsResponse {
   worldClocks: MasjidWorldClocksResponse[]
   worldClockBackground: string
+}
+
+export interface AdminMasjidAdmin {
+  id: string
+  fullName: string | null
+  email: string
+  phoneNumber: string
+}
+
+export interface AdminMasjidResponse {
+  id: string
+  type: MasjidType
+  name: string
+  registrationNumber: string | null
+  email: string
+  phone: string
+  address: string
+  postalCode: string
+  country: string
+  prayerMethod: PrayerMethod
+  timezone: string
+  locationLabel: string
+  location: LocationValue | null
+  admins: AdminMasjidAdmin[]
+}
+
+export interface AdminMasjidRequest {
+  type: MasjidType
+  name: string
+  registrationNumber?: string
+  email?: string
+  phone?: string
+  address: string
+  postalCode: string
+  location: LocationValue | null
+}
+
+export interface AdminMasjidCreateRequest extends AdminMasjidRequest {
+  admin?: {
+    fullName: string
+    email: string
+    phoneNumber: string
+    password: string
+  }
 }

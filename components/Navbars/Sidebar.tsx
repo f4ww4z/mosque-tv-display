@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "lib/i18n"
 import Link from "next/link"
 
 interface SidebarProps {
@@ -14,6 +15,7 @@ interface NavbarItemProps {
 }
 
 export default function Sidebar({ open, toggle }: SidebarProps) {
+  const t = useT()
   const NavItem = ({ href, scrollTo, text }: NavbarItemProps) =>
     href ? (
       <Link
@@ -44,15 +46,15 @@ export default function Sidebar({ open, toggle }: SidebarProps) {
     <>
       <NavItem
         href={`/login`}
-        text="Log Masuk"
+        text={t.nav.login}
       />
       <NavItem
         href={`/about`}
-        text="Tentang Kami"
+        text={t.nav.about}
       />
       <NavItem
         href={`/contact-us`}
-        text="Hubungi Kami"
+        text={t.nav.contact}
       />
     </>
   )

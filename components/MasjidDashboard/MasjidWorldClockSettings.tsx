@@ -6,6 +6,7 @@ import Asterisk from "components/Asterisk"
 import LoadingIndicator from "components/LoadingIndicator"
 import { getJWTToken } from "lib/auth"
 import fetchJson from "lib/fetchJson"
+import { errorText, getUiLang, UI_LANG_HEADER, useT } from "lib/i18n"
 import { formatFileSize } from "lib/string"
 import Image from "next/image"
 import { FormEvent, useEffect, useState } from "react"
@@ -24,6 +25,7 @@ const maxFileSizeInMb = 10
 const allTimezones = moment.tz.names()
 
 const MasjidWorldClockSettings = ({ id }: { id: string }) => {
+  const t = useT()
   const [loading, setLoading] = useState<boolean>(true)
   const [loadingSubmit, setLoadingSubmit] = useState<boolean>(false)
   const [errorMessage, setErrorMessage] = useState<string>("")
@@ -71,9 +73,7 @@ const MasjidWorldClockSettings = ({ id }: { id: string }) => {
       )
       setWcBg(file)
     } catch (error) {
-      toast.error(
-        "Error berlaku semasa memuatkan gambar latar belakang jam dunia."
-      )
+      toast.error(t.worldClocks.backgroundLoadError)
     }
   }
 
@@ -93,10 +93,7 @@ const MasjidWorldClockSettings = ({ id }: { id: string }) => {
 
       await fetchWorldClockBackground()
     } catch (error) {
-      toast.error(
-        error.message ??
-          "Error berlaku semasa mengakses tetapan jam dunia masjid."
-      )
+      toast.error(errorText(error, t.worldClocks.loadError))
     }
 
     setLoading(false)
@@ -111,15 +108,15 @@ const MasjidWorldClockSettings = ({ id }: { id: string }) => {
       const token = getJWTToken()
 
       if (!token) {
-        throw new Error("Sila log masuk semula.")
+        throw new Error(t.common.loginAgain)
       }
 
       if (worldClocks.length === 0) {
-        throw new Error("Sila tambah sekurang-kurangnya 1 jam dunia.")
+        throw new Error(t.worldClocks.needClock)
       }
 
       if (!wcBg) {
-        throw new Error("Sila pilih gambar latar belakang jam dunia.")
+        throw new Error(t.worldClocks.needBackground)
       }
 
       const formData = new FormData()
@@ -130,23 +127,21 @@ const MasjidWorldClockSettings = ({ id }: { id: string }) => {
         method: "PUT",
         headers: {
           Authorization: `Bearer ${token}`,
+          [UI_LANG_HEADER]: getUiLang(),
         },
         body: formData,
       })
 
       if (!res.ok) {
-        throw new Error("Error berlaku semasa mengemaskini tetapan jam dunia.")
+        const data = await res.json().catch(() => null)
+        throw new Error(data?.error || t.worldClocks.updateError)
       }
 
-      toast.success("Jam dunia masjid berjaya dikemaskini.")
+      toast.success(t.worldClocks.updated)
       await fetchData()
     } catch (error) {
-      toast.error(
-        error.message ?? "Error berlaku semasa mengemaskini tetapan jam dunia."
-      )
-      setErrorMessage(
-        error.message ?? "Error berlaku semasa mengemaskini tetapan jam dunia."
-      )
+      toast.error(errorText(error, t.worldClocks.updateError))
+      setErrorMessage(errorText(error, t.worldClocks.updateError))
     }
 
     setLoadingSubmit(false)
@@ -168,7 +163,7 @@ const MasjidWorldClockSettings = ({ id }: { id: string }) => {
             triggerOnce
             className="w-full"
           >
-            <p className="mb-6 text-4xl font-bold">Tetapan Jam Antarabangsa</p>
+            <p className="mb-6 text-4xl font-bold">{t.worldClocks.heading}</p>
           </ZoomAndFade>
           <ZoomAndFade
             triggerOnce
@@ -189,13 +184,13 @@ const MasjidWorldClockSettings = ({ id }: { id: string }) => {
                   htmlFor="themeColors"
                   className="text-lg font-semibold"
                 >
-                  Gambar Latar Belakang&nbsp;
+                  {t.worldClocks.background}&nbsp;
                   <Asterisk />
                 </label>
 
                 <div className="flex flex-col gap-2">
                   <label htmlFor="worldClockBackground">
-                    Fail (disyorkan 1080p, max {maxFileSizeInMb}MB)
+                    {t.dropzone.fileLabel(maxFileSizeInMb, "1080p")}
                   </label>
                   <div
                     {...getRootProps()}
@@ -216,30 +211,28 @@ const MasjidWorldClockSettings = ({ id }: { id: string }) => {
                         />
                       </div>
                     ) : isDragActive ? (
-                      <p>Letak fail disini...</p>
+                      <p>{t.dropzone.dropHere}</p>
                     ) : fileRejections.length > 0 ? (
                       <p className="font-bold text-error-light">
-                        {fileRejections[0].errors[0].message}
+                        {t.dropzone.error(fileRejections[0].errors[0])}
                       </p>
                     ) : (
                       <>
-                        <p>
-                          Letak fail imej di sini, atau klik untuk pilih fail...
-                        </p>
+                        <p>{t.dropzone.imagePrompt}</p>
                         <p className="mt-1 font-semibold">
-                          (Max {maxFileSizeInMb}MB)
+                          {t.dropzone.max(maxFileSizeInMb)}
                         </p>
                       </>
                     )}
 
                     {isDragAccept && (
                       <p className="font-bold text-approveGreen">
-                        Fail diterima!
+                        {t.dropzone.accepted}
                       </p>
                     )}
                     {isDragReject && (
                       <p className="font-bold text-error-light">
-                        Fail tidak dapat diterima
+                        {t.dropzone.rejected}
                       </p>
                     )}
                   </div>
@@ -251,7 +244,7 @@ const MasjidWorldClockSettings = ({ id }: { id: string }) => {
                   htmlFor="newsTexts"
                   className="text-lg font-semibold"
                 >
-                  Jam-jam dunia&nbsp;
+                  {t.worldClocks.clocks}&nbsp;
                   <Asterisk />
                 </label>
 
@@ -265,7 +258,7 @@ const MasjidWorldClockSettings = ({ id }: { id: string }) => {
                         <input
                           id={`wc-${index}`}
                           type="text"
-                          placeholder="Masukkan nama bandar..."
+                          placeholder={t.worldClocks.cityPlaceholder}
                           className="w-full py-2 pl-4 pr-10 text-lg bg-primary-light rounded-xl"
                           value={wc.city}
                           onChange={(e) =>
@@ -286,7 +279,8 @@ const MasjidWorldClockSettings = ({ id }: { id: string }) => {
                             label: tz,
                           }))}
                           isClearable
-                          placeholder="Pilih zon masa..."
+                          placeholder={t.worldClocks.timezonePlaceholder}
+                          noOptionsMessage={() => t.common.noOptions}
                           styles={{
                             control: (base, state) => ({
                               ...base,
@@ -367,7 +361,7 @@ const MasjidWorldClockSettings = ({ id }: { id: string }) => {
                     className="flex items-center self-end gap-2 px-4 py-2 flex-nowrap bg-primary-lighter rounded-xl hover:bg-primary-lighter/70 hover:cursor-pointer"
                     onClick={() => {
                       if (worldClocks.length >= 7) {
-                        toast.error("Maksimum 7 jam dunia sahaja dibenarkan.")
+                        toast.error(t.worldClocks.max)
                         return
                       }
 
@@ -380,7 +374,7 @@ const MasjidWorldClockSettings = ({ id }: { id: string }) => {
                     <span className="text-xl">
                       <FaPlus />
                     </span>
-                    Tambah Jam Dunia
+                    {t.worldClocks.addClock}
                   </div>
                 </div>
               </div>
@@ -390,14 +384,14 @@ const MasjidWorldClockSettings = ({ id }: { id: string }) => {
                   onClick={() => fetchData()}
                   className="flex items-center justify-center w-full py-2 text-lg font-semibold text-white transition bg-gray/20 hover:bg-gray/50 rounded-xl hover:cursor-pointer"
                 >
-                  Reset Tetapan
+                  {t.worldClocks.reset}
                 </div>
                 <button
                   type="submit"
                   className="flex items-center justify-center w-full py-2 text-lg font-semibold text-white transition bg-accent-dark hover:bg-accent-dark/80 rounded-xl disabled:bg-gray"
                   disabled={loadingSubmit}
                 >
-                  {loadingSubmit ? <LoadingIndicator /> : "Kemaskini Jam Dunia"}
+                  {loadingSubmit ? <LoadingIndicator /> : t.worldClocks.submit}
                 </button>
               </div>
             </form>

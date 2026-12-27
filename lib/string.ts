@@ -96,7 +96,48 @@ export function extractProtocolAndPath(url: string) {
   }
 }
 
-export function getHijriMonthName(monthNumber: number): string {
+const HIJRI_MONTHS_EN = [
+  "Muharram",
+  "Safar",
+  "Rabi al-Awwal",
+  "Rabi al-Thani",
+  "Jumada al-Awwal",
+  "Jumada al-Thani",
+  "Rajab",
+  "Shaban",
+  "Ramadan",
+  "Shawwal",
+  "Dhu al-Qadah",
+  "Dhu al-Hijjah",
+]
+
+// Names used by the Muhammadiyah KHGT API, in month order
+export const HIJRI_MONTHS_ID = [
+  "Muharam",
+  "Safar",
+  "Rabiul Awal",
+  "Rabiul Akhir",
+  "Jumadil Awal",
+  "Jumadil Akhir",
+  "Rajab",
+  "Syaban",
+  "Ramadhan",
+  "Syawal",
+  "Zulkaidah",
+  "Zulhijah",
+]
+
+export function getHijriMonthName(
+  monthNumber: number,
+  lang: string = "ms"
+): string {
+  if (lang === "en") {
+    return HIJRI_MONTHS_EN[monthNumber - 1] ?? "N/A"
+  }
+  if (lang === "id") {
+    return HIJRI_MONTHS_ID[monthNumber - 1] ?? "N/A"
+  }
+
   switch (monthNumber) {
     case 1:
       return "Muharram"
@@ -129,28 +170,35 @@ export function getHijriMonthName(monthNumber: number): string {
 
 export function getHijriMonthNumber(monthName: string): number {
   // Normalize the month name (handle variations like Sya'ban/Syaaban)
-  const normalizedName = monthName.toLowerCase().replace(/['\s]/g, "")
+  const normalizedName = monthName.toLowerCase().replace(/['\s-]/g, "")
 
   switch (normalizedName) {
     case "muharram":
+    case "muharam":
       return 1
     case "safar":
       return 2
     case "rabiulawwal":
     case "rabialawwal":
+    case "rabiulawal":
       return 3
     case "rabiulakhir":
     case "rabialakhir":
     case "rabiulthani":
+    case "rabialthani":
       return 4
     case "jamadilawwal":
     case "jamadalawwal":
     case "jumaadaalawwal":
+    case "jumadilawal":
+    case "jumadaalawwal":
       return 5
     case "jamadilakhir":
     case "jamadalakhir":
     case "jumaadaalakhir":
     case "jamadilthani":
+    case "jumadilakhir":
+    case "jumadaalthani":
       return 6
     case "rejab":
     case "rajab":
@@ -168,11 +216,15 @@ export function getHijriMonthNumber(monthName: string): number {
     case "zulkaedah":
     case "zulqadah":
     case "dhulqadah":
+    case "dhualqadah":
+    case "zulkaidah":
     case "zulqidah":
       return 11
     case "zulhijjah":
     case "dhulhijjah":
     case "zulhijja":
+    case "dhualhijjah":
+    case "zulhijah":
       return 12
     default:
       return 0
@@ -206,7 +258,7 @@ export function parseHijriDate(hijriDateString: string): {
   }
 
   // Match pattern: "day monthName yearH"
-  const regex = /(\d+)\s+([a-zA-Z'\s]+)\s+(\d+)H?/
+  const regex = /(\d+)\s+([a-zA-Z'\s-]+)\s+(\d+)H?/
   const match = hijriDateString.match(regex)
 
   if (!match) {

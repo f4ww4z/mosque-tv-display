@@ -3,6 +3,7 @@
 import { ZoomAndFade } from "components/Animations"
 import LoadingIndicator from "components/LoadingIndicator"
 import fetchJson from "lib/fetchJson"
+import { errorText, useT } from "lib/i18n"
 import { toSentenceCase, unsecuredCopyToClipboard } from "lib/string"
 import Link from "next/link"
 import { useEffect, useRef, useState } from "react"
@@ -10,6 +11,7 @@ import { toast } from "react-toastify"
 import { MasjidDashboardResponse } from "types/masjid"
 
 const MasjidDashboard = ({ id }: { id: string }) => {
+  const t = useT()
   const [loading, setLoading] = useState(true)
   const [data, setData] = useState<MasjidDashboardResponse>()
 
@@ -31,7 +33,7 @@ const MasjidDashboard = ({ id }: { id: string }) => {
 
       setData(res)
     } catch (error) {
-      toast.error(error.message ?? "Kesalahan ketika memuatkan data")
+      toast.error(errorText(error, t.dashboard.loadError))
     }
 
     setLoading(false)
@@ -46,7 +48,7 @@ const MasjidDashboard = ({ id }: { id: string }) => {
       unsecuredCopyToClipboard(getSignageUrl())
     }
 
-    toast.success(`Pautan paparan digital berjaya disalin.`)
+    toast.success(t.dashboard.signageCopied)
   }
 
   const handleCopyEventsUrl = (event: React.MouseEvent<HTMLButtonElement>) => {
@@ -58,7 +60,7 @@ const MasjidDashboard = ({ id }: { id: string }) => {
       unsecuredCopyToClipboard(getEventsUrl())
     }
 
-    toast.success(`Pautan senarai aktiviti berjaya disalin.`)
+    toast.success(t.dashboard.eventsCopied)
   }
 
   useEffect(() => {
@@ -190,7 +192,7 @@ const MasjidDashboard = ({ id }: { id: string }) => {
             className="w-full text-center"
           >
             <p className="mb-6 text-4xl font-bold">
-              Papan Pemuka&nbsp;
+              {t.dashboard.heading}&nbsp;
               {toSentenceCase(`${data?.type}`)}
               &nbsp;{data?.name}
             </p>
@@ -207,13 +209,13 @@ const MasjidDashboard = ({ id }: { id: string }) => {
                 rel="noopener noreferrer"
                 target="_blank"
               >
-                Ke Paparan Digital TV
+                {t.common.toSignage}
               </Link>
               <button
                 className="px-4 py-2 mt-2 text-lg transition rounded-lg hover:drop-shadow-xl bg-approveGreen hover:bg-approveGreen/80"
                 onClick={handleCopySignageUrl}
               >
-                Salin Pautan
+                {t.dashboard.copyLink}
               </button>
             </div>
             <div className="flex flex-col items-center">
@@ -227,13 +229,13 @@ const MasjidDashboard = ({ id }: { id: string }) => {
                 rel="noopener noreferrer"
                 target="_blank"
               >
-                Ke Senarai Aktiviti
+                {t.dashboard.toEvents}
               </Link>
               <button
                 className="px-4 py-2 mt-2 text-lg transition rounded-lg hover:drop-shadow-xl bg-approveGreen hover:bg-approveGreen/80"
                 onClick={handleCopyEventsUrl}
               >
-                Salin Pautan
+                {t.dashboard.copyLink}
               </button>
             </div>
           </div>

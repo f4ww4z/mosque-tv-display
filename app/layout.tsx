@@ -13,6 +13,8 @@ import Navbar from "components/Navbars/Navbar"
 import Sidebar from "components/Navbars/Sidebar"
 import { removeJWTToken } from "lib/auth"
 import fetchJson from "lib/fetchJson"
+import { getUiLang, useUiLang } from "lib/i18n"
+import admin from "lib/i18n/admin"
 import { usePathname, useRouter } from "next/navigation"
 import { useEffect, useState } from "react"
 import { ToastContainer, toast } from "react-toastify"
@@ -21,6 +23,22 @@ import { sourceSerifPro } from "lib/fonts"
 
 const protectedPaths = ["/admin", "/masjid"]
 const signagePaths = ["/demo", "/signage/*", "/events/*"]
+
+// Server metadata gives the Malay titles; these replace them in the UI language
+const pageTitles: [RegExp, keyof (typeof admin)["ms"]["pageTitles"]][] = [
+  [/^\/login$/, "login"],
+  [/^\/admin\/masjids$/, "manageMasjids"],
+  [/^\/admin\/masjids\/new$/, "addMasjid"],
+  [/^\/admin\/masjids\/(?!new$)[^/]+$/, "editMasjid"],
+  [/^\/masjid\/[^/]+\/dashboard$/, "dashboard"],
+  [/^\/masjid\/[^/]+\/profile$/, "profile"],
+  [/^\/masjid\/[^/]+\/settings$/, "settings"],
+  [/^\/masjid\/[^/]+\/world-clocks$/, "worldClocks"],
+  [/^\/masjid\/[^/]+\/slideshow$/, "slideshow"],
+  [/^\/masjid\/[^/]+\/azan-images$/, "azanImages"],
+  [/^\/masjid\/[^/]+\/events$/, "events"],
+  [/^\/masjid\/[^/]+\/facilities$/, "facilities"],
+]
 
 export default function RootLayout({
   children,
@@ -36,6 +54,11 @@ export default function RootLayout({
 
   const pathname = usePathname()
   const router = useRouter()
+  const uiLang = useUiLang()
+
+  // Superadmins have no masjid of their own: use the one being viewed
+  const viewedMasjidId =
+    pathname.match(/^\/masjid\/([^/]+)/)?.[1] ?? user?.masjidId
 
   const isSignagePath = () =>
     signagePaths.some((path) => {
@@ -73,7 +96,7 @@ export default function RootLayout({
     router.push("/login")
 
     await new Promise((resolve) => setTimeout(resolve, 400))
-    toast.info("Anda telah berjaya log keluar.", {
+    toast.info(admin[getUiLang()].nav.loggedOut, {
       autoClose: 2000,
     })
 
@@ -101,9 +124,16 @@ export default function RootLayout({
     }
   }, [isLoading])
 
+  useEffect(() => {
+    const title = pageTitles.find(([path]) => path.test(pathname))?.[1]
+    if (title) {
+      document.title = `${admin[uiLang].pageTitles[title]} | PTM`
+    }
+  }, [pathname, uiLang])
+
   return (
     <html
-      lang="en"
+      lang={uiLang}
       suppressHydrationWarning
     >
       <body
@@ -128,7 +158,8 @@ export default function RootLayout({
             <MasjidAdmiSidebar
               isLoading={isLoading}
               open={masjidAdminSidebarOpen}
-              masjidId={user?.masjidId}
+              masjidId={viewedMasjidId}
+              isSuperAdmin={user?.role === "SUPERADMIN"}
               onLogout={logout}
             />
           </>

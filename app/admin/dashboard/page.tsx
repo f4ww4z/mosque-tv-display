@@ -1,21 +1,7 @@
-import AdminCarouselSection from "components/AdminCarouselSection"
-
-export const metadata = {
-  title: "Admin | Mosque TV Display",
-  description: "Admin dashboard for TV display for mosques",
-}
+import { redirect } from "next/navigation"
 
 const AdminDashboardPage = () => {
-  return (
-    <div className="flex flex-col w-full">
-      <section
-        id="carousel"
-        className="flex flex-col px-8 py-8 bg-gray-950"
-      >
-        <AdminCarouselSection />
-      </section>
-    </div>
-  )
+  redirect("/admin/masjids")
 }
 
 export default AdminDashboardPage

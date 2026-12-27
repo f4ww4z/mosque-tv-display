@@ -5,6 +5,7 @@ import Asterisk from "components/Asterisk"
 import LoadingIndicator from "components/LoadingIndicator"
 import { getJWTToken } from "lib/auth"
 import fetchJson from "lib/fetchJson"
+import { errorText, getUiLang, UI_LANG_HEADER, useT } from "lib/i18n"
 import { toSentenceCase } from "lib/string"
 import Image from "next/image"
 import { FormEvent, useEffect, useState } from "react"
@@ -18,6 +19,7 @@ import {
 const themeColors = ["teal", "gold", "magenta", "blue"]
 
 const MasjidSettings = ({ id }: { id: string }) => {
+  const t = useT()
   const [loading, setLoading] = useState<boolean>(true)
   const [loadingSubmit, setLoadingSubmit] = useState<boolean>(false)
   const [errorMessage, setErrorMessage] = useState<string>("")
@@ -43,9 +45,7 @@ const MasjidSettings = ({ id }: { id: string }) => {
       setSettings(data.settings)
       setNewsTexts(data.settings.newsTexts)
     } catch (error) {
-      toast.error(
-        error.message ?? "Error berlaku semasa mengakses tetapan masjid."
-      )
+      toast.error(errorText(error, t.settings.loadError))
     }
 
     setLoading(false)
@@ -68,15 +68,11 @@ const MasjidSettings = ({ id }: { id: string }) => {
         body: JSON.stringify(body),
       })
 
-      toast.success("Tetapan masjid berjaya dikemaskini.")
+      toast.success(t.settings.updated)
       await fetchData()
     } catch (error) {
-      toast.error(
-        error.message ?? "Error berlaku semasa mengemaskini tetapan masjid."
-      )
-      setErrorMessage(
-        error.message ?? "Error berlaku semasa mengemaskini tetapan masjid."
-      )
+      toast.error(errorText(error, t.settings.updateError))
+      setErrorMessage(errorText(error, t.settings.updateError))
     }
 
     setLoadingSubmit(false)
@@ -84,7 +80,7 @@ const MasjidSettings = ({ id }: { id: string }) => {
 
   const handleLogoUpload = async () => {
     if (!logoFile) {
-      toast.error("Sila pilih fail logo terlebih dahulu.")
+      toast.error(t.settings.chooseLogo)
       return
     }
 
@@ -97,22 +93,23 @@ const MasjidSettings = ({ id }: { id: string }) => {
       const token = getJWTToken()
 
       if (!token) {
-        throw new Error("Sila log masuk semula.")
+        throw new Error(t.common.loginAgain)
       }
 
       await fetch(`/api/masjid/${id}/logo`, {
         method: "POST",
         headers: {
           Authorization: `Bearer ${token}`,
+          [UI_LANG_HEADER]: getUiLang(),
         },
         body: formData,
       })
 
-      toast.success("Logo berjaya dimuat naik.")
+      toast.success(t.settings.logoUploaded)
       setLogoFile(null)
       await fetchData()
     } catch (error) {
-      toast.error(error.message ?? "Error berlaku semasa memuat naik logo.")
+      toast.error(errorText(error, t.settings.logoUploadError))
     }
 
     setUploadingLogo(false)
@@ -123,7 +120,7 @@ const MasjidSettings = ({ id }: { id: string }) => {
       return
     }
 
-    if (!confirm("Adakah anda pasti ingin memadam logo ini?")) {
+    if (!confirm(t.settings.confirmDeleteLogo)) {
       return
     }
 
@@ -132,10 +129,10 @@ const MasjidSettings = ({ id }: { id: string }) => {
         method: "DELETE",
       })
 
-      toast.success("Logo berjaya dipadam.")
+      toast.success(t.settings.logoDeleted)
       await fetchData()
     } catch (error) {
-      toast.error(error.message ?? "Error berlaku semasa memadam logo.")
+      toast.error(errorText(error, t.settings.logoDeleteError))
     }
   }
 
@@ -156,7 +153,7 @@ const MasjidSettings = ({ id }: { id: string }) => {
             className="w-full"
           >
             <p className="mb-6 text-4xl font-bold">
-              Tetapan&nbsp;
+              {t.settings.heading}&nbsp;
               {toSentenceCase(`${loadedSettings?.type}`)}
               &nbsp;{loadedSettings?.name}
             </p>
@@ -180,7 +177,7 @@ const MasjidSettings = ({ id }: { id: string }) => {
                   htmlFor="themeColors"
                   className="text-lg font-semibold"
                 >
-                  Warna Tema Paparan&nbsp;
+                  {t.settings.theme}&nbsp;
                   <Asterisk />
                 </label>
 
@@ -200,7 +197,7 @@ const MasjidSettings = ({ id }: { id: string }) => {
                           setSettings({ ...settings, theme: color })
                         }
                       />
-                      <label htmlFor={color}>{toSentenceCase(color)}</label>
+                      <label htmlFor={color}>{t.settings.themes[color]}</label>
                     </div>
                   ))}
                 </div>
@@ -211,12 +208,9 @@ const MasjidSettings = ({ id }: { id: string }) => {
                   htmlFor="logo"
                   className="text-lg font-semibold"
                 >
-                  Logo {toSentenceCase(`${loadedSettings?.type}`)}
+                  {t.settings.logo} {toSentenceCase(`${loadedSettings?.type}`)}
                 </label>
-                <p className="text-sm text-gray-400">
-                  Muat naik logo untuk dipaparkan pada paparan digital dan
-                  halaman aktiviti
-                </p>
+                <p className="text-sm text-gray-400">{t.settings.logoHint}</p>
 
                 {settings?.logoFilename ? (
                   <div className="flex flex-col gap-2 mt-2">
@@ -233,7 +227,7 @@ const MasjidSettings = ({ id }: { id: string }) => {
                       className="flex items-center justify-center gap-2 px-4 py-2 text-lg transition bg-error-light hover:bg-error-light/80 rounded-xl w-fit"
                     >
                       <FaTrash />
-                      Padam Logo
+                      {t.settings.deleteLogo}
                     </button>
                   </div>
                 ) : (
@@ -261,7 +255,7 @@ const MasjidSettings = ({ id }: { id: string }) => {
                         ) : (
                           <>
                             <FaUpload />
-                            Muat Naik Logo
+                            {t.settings.uploadLogo}
                           </>
                         )}
                       </button>
@@ -275,7 +269,7 @@ const MasjidSettings = ({ id }: { id: string }) => {
                   htmlFor="language"
                   className="text-lg font-semibold"
                 >
-                  Bahasa&nbsp;
+                  {t.settings.language}&nbsp;
                   <Asterisk />
                 </label>
 
@@ -306,6 +300,19 @@ const MasjidSettings = ({ id }: { id: string }) => {
                     />
                     <label htmlFor="en">English</label>
                   </div>
+                  <div className="flex items-center gap-2 flex-nowrap">
+                    <input
+                      type="radio"
+                      className="w-5 h-5"
+                      name="language"
+                      id="id"
+                      checked={settings?.language === "id"}
+                      onChange={() =>
+                        setSettings({ ...settings, language: "id" })
+                      }
+                    />
+                    <label htmlFor="id">Indonesia</label>
+                  </div>
                 </div>
               </div>
 
@@ -314,7 +321,7 @@ const MasjidSettings = ({ id }: { id: string }) => {
                   htmlFor="clockHourFormat"
                   className="text-lg font-semibold"
                 >
-                  Format Jam&nbsp;
+                  {t.settings.clockFormat}&nbsp;
                   <Asterisk />
                 </label>
 
@@ -330,7 +337,7 @@ const MasjidSettings = ({ id }: { id: string }) => {
                         setSettings({ ...settings, clockHourFormat: 24 })
                       }
                     />
-                    <label htmlFor="24hour">24 Jam</label>
+                    <label htmlFor="24hour">{t.settings.hours24}</label>
                   </div>
                   <div className="flex items-center gap-2 flex-nowrap">
                     <input
@@ -343,7 +350,7 @@ const MasjidSettings = ({ id }: { id: string }) => {
                         setSettings({ ...settings, clockHourFormat: 12 })
                       }
                     />
-                    <label htmlFor="12hour">12 Jam</label>
+                    <label htmlFor="12hour">{t.settings.hours12}</label>
                   </div>
                 </div>
               </div>
@@ -353,7 +360,7 @@ const MasjidSettings = ({ id }: { id: string }) => {
                   htmlFor="azanSound"
                   className="text-lg font-semibold"
                 >
-                  Suara Azan&nbsp;
+                  {t.settings.azanSound}&nbsp;
                   <Asterisk />
                 </label>
 
@@ -374,7 +381,7 @@ const MasjidSettings = ({ id }: { id: string }) => {
                         })
                       }
                     />
-                    <label htmlFor="notif1">Bell 1</label>
+                    <label htmlFor="notif1">{t.settings.bell}</label>
                   </div>
                   <div className="flex items-center gap-2 flex-nowrap">
                     <input
@@ -392,7 +399,7 @@ const MasjidSettings = ({ id }: { id: string }) => {
                         })
                       }
                     />
-                    <label htmlFor="azan1">Azan 1</label>
+                    <label htmlFor="azan1">{t.settings.azanOne}</label>
                   </div>
                   <div className="flex items-center gap-2 flex-nowrap">
                     <input
@@ -410,7 +417,7 @@ const MasjidSettings = ({ id }: { id: string }) => {
                         })
                       }
                     />
-                    <label htmlFor="beep1">Beep 1</label>
+                    <label htmlFor="beep1">{t.settings.beep}</label>
                   </div>
                 </div>
 
@@ -420,8 +427,7 @@ const MasjidSettings = ({ id }: { id: string }) => {
                   className="w-full mt-1"
                   src={settings?.notifyPrayerTimeSound}
                 >
-                  Your browser does not support the
-                  <code>audio</code> element.
+                  {t.settings.audioUnsupported}
                 </audio>
               </div>
 
@@ -430,12 +436,10 @@ const MasjidSettings = ({ id }: { id: string }) => {
                   htmlFor="timeUntilIqamah"
                   className="text-lg font-semibold"
                 >
-                  Masa Antara Azan & Iqamah (minit)&nbsp;
+                  {t.settings.iqamah}&nbsp;
                   <Asterisk />
                 </label>
-                <p className="text-sm text-gray-400">
-                  Tetapkan masa iqamah untuk setiap waktu solat
-                </p>
+                <p className="text-sm text-gray-400">{t.settings.iqamahHint}</p>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-2">
                   <div className="flex flex-col gap-1">
@@ -443,7 +447,7 @@ const MasjidSettings = ({ id }: { id: string }) => {
                       htmlFor="timeUntilIqamahFajr"
                       className="text-base font-medium"
                     >
-                      Subuh
+                      {t.prayers.fajr}
                     </label>
                     <input
                       id="timeUntilIqamahFajr"
@@ -465,7 +469,7 @@ const MasjidSettings = ({ id }: { id: string }) => {
                       htmlFor="timeUntilIqamahDhuhr"
                       className="text-base font-medium"
                     >
-                      Zohor
+                      {t.prayers.dhuhr}
                     </label>
                     <input
                       id="timeUntilIqamahDhuhr"
@@ -487,7 +491,7 @@ const MasjidSettings = ({ id }: { id: string }) => {
                       htmlFor="timeUntilIqamahAsr"
                       className="text-base font-medium"
                     >
-                      Asar
+                      {t.prayers.asr}
                     </label>
                     <input
                       id="timeUntilIqamahAsr"
@@ -509,7 +513,7 @@ const MasjidSettings = ({ id }: { id: string }) => {
                       htmlFor="timeUntilIqamahMaghrib"
                       className="text-base font-medium"
                     >
-                      Maghrib
+                      {t.prayers.maghrib}
                     </label>
                     <input
                       id="timeUntilIqamahMaghrib"
@@ -531,7 +535,7 @@ const MasjidSettings = ({ id }: { id: string }) => {
                       htmlFor="timeUntilIqamahIsha"
                       className="text-base font-medium"
                     >
-                      Isyak
+                      {t.prayers.isha}
                     </label>
                     <input
                       id="timeUntilIqamahIsha"
@@ -555,7 +559,7 @@ const MasjidSettings = ({ id }: { id: string }) => {
                   htmlFor="timeUntilPrayerEnds"
                   className="text-lg font-semibold"
                 >
-                  Masa Sehingga Solat Selesai (minit)&nbsp;
+                  {t.settings.prayerEnds}&nbsp;
                   <Asterisk />
                 </label>
 
@@ -579,7 +583,7 @@ const MasjidSettings = ({ id }: { id: string }) => {
                   htmlFor="minutesBeforeAzanCountdown"
                   className="text-lg font-semibold"
                 >
-                  Minit Sebelum Azan Untuk Countdown (minit)&nbsp;
+                  {t.settings.azanCountdown}&nbsp;
                   <Asterisk />
                 </label>
 
@@ -603,7 +607,7 @@ const MasjidSettings = ({ id }: { id: string }) => {
                   htmlFor="azanAnnouncementDuration"
                   className="text-lg font-semibold"
                 >
-                  Tempoh Paparan Pengumuman Azan (saat)&nbsp;
+                  {t.settings.announcementDuration}&nbsp;
                   <Asterisk />
                 </label>
 
@@ -627,7 +631,7 @@ const MasjidSettings = ({ id }: { id: string }) => {
                   htmlFor="timeBetweenSlideshows"
                   className="text-lg font-semibold"
                 >
-                  Masa untuk 1 Paparan Slaid (saat)&nbsp;
+                  {t.settings.slideDuration}&nbsp;
                   <Asterisk />
                 </label>
 
@@ -651,13 +655,10 @@ const MasjidSettings = ({ id }: { id: string }) => {
                   htmlFor="zoomLevel"
                   className="text-lg font-semibold"
                 >
-                  Tahap Zum Paparan (0.5 - 1.5)&nbsp;
+                  {t.settings.zoom}&nbsp;
                   <Asterisk />
                 </label>
-                <p className="text-sm text-gray-400">
-                  Laraskan saiz paparan untuk Android boxes dengan resolusi
-                  lebih kecil. Default: 0.85
-                </p>
+                <p className="text-sm text-gray-400">{t.settings.zoomHint}</p>
 
                 <input
                   id="zoomLevel"
@@ -683,7 +684,7 @@ const MasjidSettings = ({ id }: { id: string }) => {
                   htmlFor="newsTexts"
                   className="text-lg font-semibold"
                 >
-                  Teks Berita&nbsp;
+                  {t.settings.newsTexts}&nbsp;
                   <Asterisk />
                 </label>
 
@@ -696,7 +697,7 @@ const MasjidSettings = ({ id }: { id: string }) => {
                       <input
                         id={`newsText-${index}`}
                         type="text"
-                        placeholder="Teks berita..."
+                        placeholder={t.settings.newsTextPlaceholder}
                         className="w-full py-2 pl-4 pr-10 text-lg bg-primary-light rounded-xl"
                         value={newsText}
                         onChange={(e) =>
@@ -708,6 +709,7 @@ const MasjidSettings = ({ id }: { id: string }) => {
                         }
                       />
                       <div
+                        title={t.settings.removeNewsText}
                         className="absolute z-10 text-lg transition -translate-y-1/2 right-2 top-1/2 hover:text-accent hover:cursor-pointer"
                         onClick={() => {
                           setNewsTexts(newsTexts.filter((_, i) => i !== index))
@@ -726,7 +728,7 @@ const MasjidSettings = ({ id }: { id: string }) => {
                     <span className="text-xl">
                       <FaPlus />
                     </span>
-                    Tambah Teks Berita
+                    {t.settings.addNewsText}
                   </div>
                 </div>
               </div>
@@ -736,14 +738,14 @@ const MasjidSettings = ({ id }: { id: string }) => {
                   onClick={() => fetchData()}
                   className="flex items-center justify-center w-full py-2 text-lg font-semibold text-white transition bg-gray/20 hover:bg-gray/50 rounded-xl hover:cursor-pointer"
                 >
-                  Reset Tetapan
+                  {t.settings.reset}
                 </div>
                 <button
                   type="submit"
                   className="flex items-center justify-center w-full py-2 text-lg font-semibold text-white transition bg-accent-dark hover:bg-accent-dark/80 rounded-xl disabled:bg-gray"
                   disabled={loadingSubmit}
                 >
-                  {loadingSubmit ? <LoadingIndicator /> : "Kemaskini Tetapan"}
+                  {loadingSubmit ? <LoadingIndicator /> : t.settings.submit}
                 </button>
               </div>
             </form>

@@ -60,6 +60,12 @@ model User {
 enum MasjidType {
   SURAU
   MASJID
+  MUSHOLA
+}
+
+enum PrayerMethod {
+  JAKIM
+  MUHAMMADIYAH
 }
 
 model Masjid {
@@ -70,8 +76,13 @@ model Masjid {
   registrationNumber String?         @unique
   name               String
   address            String
-  cityId             Int
-  city               City            @relation(fields: [cityId], references: [id])
+  cityId             Int?
+  city               City?           @relation(fields: [cityId], references: [id])
+  prayerMethod       PrayerMethod    @default(JAKIM)
+  locationName       String?
+  latitude           Float?
+  longitude          Float?
+  timezone           String          @default("Asia/Kuala_Lumpur")
   postalCode         String
   country            String
   phone              String

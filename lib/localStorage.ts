@@ -3,6 +3,7 @@
  * Used as failsafe when API is unavailable
  */
 
+import { cleanYearlyData } from "./yearlyData"
 import { CarouselItem } from "types/carousel"
 import { MasjidProfileResponse, MasjidSettingsResponse } from "types/masjid"
 import { JAKIMPrayerTimesResponse } from "types/prayer"
@@ -125,57 +126,123 @@ export const getProfileFromStorage = (
 interface CachedYearlyData {
   data: JAKIMPrayerTimesResponse
   year: number
-  city: string
-  countryCode: string
+  locationKey?: string
+  // entries saved by older versions
+  city?: string
+  countryCode?: string
 }
 
 /**
- * Save the full yearly JAKIM prayer timetable to localStorage.
- * The key includes city + countryCode + year so data from different zones is stored separately.
+ * Save the full yearly prayer timetable to localStorage.
+ * The key includes the location and year so data is never mixed between them.
  */
 export const saveYearlyDataToStorage = (
   data: JAKIMPrayerTimesResponse,
-  city: string,
-  countryCode: string,
+  locationKey: string,
   year: number
 ): void => {
   try {
-    const cached: CachedYearlyData = { data, year, city, countryCode }
-    const key = `${STORAGE_KEYS.YEARLY_DATA}_${countryCode}_${city}_${year}`
+    const cached: CachedYearlyData = { data, year, locationKey }
+    const key = `${STORAGE_KEYS.YEARLY_DATA}_${locationKey}_${year}`
     localStorage.setItem(key, JSON.stringify(cached))
   } catch (error) {
     console.error("Failed to save yearly prayer data to storage:", error)
   }
 }
 
+const readYearlyEntry = (
+  suffix: string,
+  year: number
+): CachedYearlyData | null => {
+  const stored = localStorage.getItem(
+    `${STORAGE_KEYS.YEARLY_DATA}_${suffix}_${year}`
+  )
+  if (!stored) return null
+
+  const cached: CachedYearlyData = JSON.parse(stored)
+  if (cached.year !== year) return null
+
+  // Older versions may have saved Malay month names or malformed rows
+  const data = cleanYearlyData(cached.data)
+  return data.prayerTime.length ? { ...cached, data } : null
+}
+
 /**
- * Get the full yearly JAKIM prayer timetable from localStorage.
- * Returns null if not found or if the year / city / countryCode don't match.
+ * Get the full yearly prayer timetable from localStorage.
+ * `legacy` finds entries saved by older versions, which were keyed by
+ * countryCode and city (JAKIM only).
  */
 export const getYearlyDataFromStorage = (
-  city: string,
-  countryCode: string,
-  year: number
+  locationKey: string,
+  year: number,
+  legacy?: { city: string; countryCode: string }
 ): JAKIMPrayerTimesResponse | null => {
   try {
-    const key = `${STORAGE_KEYS.YEARLY_DATA}_${countryCode}_${city}_${year}`
-    const stored = localStorage.getItem(key)
-    if (!stored) return null
+    const cached = readYearlyEntry(locationKey, year)
+    if (cached) return cached.data
 
-    const cached: CachedYearlyData = JSON.parse(stored)
-    if (
-      cached.year !== year ||
-      cached.city !== city ||
-      cached.countryCode !== countryCode
-    ) {
-      return null
-    }
+    if (!legacy) return null
 
-    return cached.data
+    const old = readYearlyEntry(`${legacy.countryCode}_${legacy.city}`, year)
+    return old?.city === legacy.city && old?.countryCode === legacy.countryCode
+      ? old.data
+      : null
   } catch (error) {
     console.error("Failed to get yearly prayer data from storage:", error)
     return null
   }
+}
+
+interface ZoomOverride {
+  zoom: number
+  serverZoom: number // server value when the override was made
+}
+
+const zoomKey = (masjidId: string) => `ptm_zoom_${masjidId}`
+
+/** Keep a zoom level on this device only (used when not logged in) */
+export const saveZoomOverride = (
+  masjidId: string,
+  zoom: number,
+  serverZoom: number
+): void => {
+  try {
+    const override: ZoomOverride = { zoom, serverZoom }
+    localStorage.setItem(zoomKey(masjidId), JSON.stringify(override))
+  } catch (error) {
+    console.error("Failed to save zoom level to storage:", error)
+  }
+}
+
+export const removeZoomOverride = (masjidId: string): void => {
+  try {
+    localStorage.removeItem(zoomKey(masjidId))
+  } catch (error) {
+    console.error("Failed to remove zoom level from storage:", error)
+  }
+}
+
+/**
+ * The zoom level to display: the local override, unless the server's value has
+ * changed since it was made, in which case the override is dropped.
+ */
+export const resolveZoomLevel = (
+  masjidId: string,
+  serverZoom: number
+): number => {
+  try {
+    const stored = localStorage.getItem(zoomKey(masjidId))
+    if (!stored) return serverZoom
+
+    const override: ZoomOverride = JSON.parse(stored)
+    if (override.serverZoom === serverZoom) return override.zoom
+
+    removeZoomOverride(masjidId)
+  } catch (error) {
+    console.error("Failed to get zoom level from storage:", error)
+  }
+
+  return serverZoom
 }
 
 /**

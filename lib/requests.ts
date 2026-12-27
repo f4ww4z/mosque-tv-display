@@ -3,6 +3,7 @@ import { headers } from "next/headers"
 import { NextRequest, NextResponse } from "next/server"
 import { SessionUser } from "types/user"
 import { verifyAndDecodeJWTToken } from "./auth"
+import { translateApiError } from "./i18n/apiErrors"
 
 export class HttpError extends Error {
   statusCode: number
@@ -68,13 +69,19 @@ export async function handleRequest(
   } catch (error) {
     console.log(error)
     const statusCode = error instanceof HttpError ? error.statusCode : 500
-    const message =
+    const message = translateApiError(
       error instanceof Error
         ? error.message
-        : "Error yang tidak diketahui berlaku"
+        : "Error yang tidak diketahui berlaku",
+      headers().get("X-UI-Lang") ?? "ms"
+    )
     return NextResponse.json(
       { error: message },
-      { status: statusCode, statusText: message }
+      {
+        status: statusCode,
+        // statusText must be a valid HTTP reason phrase (no newlines etc.)
+        statusText: message.replace(/[^\x20-\x7e]+/g, " "),
+      }
     )
   }
 }

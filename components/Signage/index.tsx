@@ -7,15 +7,18 @@ import {
   getProfileFromStorage,
   getSettingsFromStorage,
   getYearlyDataFromStorage,
+  removeZoomOverride,
+  resolveZoomLevel,
   saveCarouselToStorage,
   saveProfileToStorage,
   saveSettingsToStorage,
   saveYearlyDataToStorage,
+  saveZoomOverride,
 } from "lib/localStorage"
 import { getPrayerTimeFromYearlyData } from "lib/prayerUtils"
 import { toSentenceCase } from "lib/string"
-import moment from "moment"
-import { useEffect, useState } from "react"
+import moment from "moment-timezone"
+import { useEffect, useMemo, useRef, useState } from "react"
 import {
   MdFullscreen,
   MdFullscreenExit,
@@ -27,8 +30,12 @@ import { toast } from "react-toastify"
 import { CarouselItem } from "types/carousel"
 import { MasjidProfileResponse, MasjidSettingsResponse } from "types/masjid"
 import { JAKIMPrayerTimesResponse, PrayerTimeResponse } from "types/prayer"
-import { AzanImagesResponse } from "types/azan"
-import { getPrayerImageFieldName, PRAYER_NAME_MAP } from "lib/azanUtils"
+import { AzanImagesResponse, PrayerName } from "types/azan"
+import { getPrayerImageFieldName, VALID_PRAYER_NAMES } from "lib/azanUtils"
+import { getJWTToken } from "lib/auth"
+import { translateApiError } from "lib/i18n/apiErrors"
+import { normalizeSignageLang } from "lib/i18n/core"
+import signage from "lib/i18n/signage"
 import { preCacheUrls, registerServiceWorker } from "lib/mediaCache"
 import DoNotDisturbScreen from "../DoNotDisturbScreen"
 import MyClock from "../MyClock"
@@ -40,23 +47,96 @@ import IqamahCountdown from "./IqamahCountdown"
 import NewsBanner from "./NewsBanner"
 import PrayerTimetable from "./PrayerTimetable"
 import Profile from "./Profile"
+import { DEFAULT_TIMEZONE, timeToday } from "./time"
+
+// Settings cached by older versions have no locationKey, timezone or method
+const getLocationKey = (s: MasjidSettingsResponse) =>
+  s.locationKey || `${s.countryCode}_${s.city}`
+
+const getCachedYearly = (s: MasjidSettingsResponse, year: number) =>
+  getYearlyDataFromStorage(
+    getLocationKey(s),
+    year,
+    (s.prayerMethod ?? "JAKIM") === "JAKIM"
+      ? { city: s.city, countryCode: s.countryCode }
+      : undefined
+  )
+
+// Whether the stored login may change this masjid's settings. Checked here so
+// that a display without it never sends a request that is bound to fail.
+const canSaveSettings = (masjidId: string) => {
+  try {
+    const payload = getJWTToken().split(".")[1]
+    const user = JSON.parse(atob(payload.replace(/-/g, "+").replace(/_/g, "/")))
+
+    return (
+      user.exp * 1000 > Date.now() &&
+      (user.role === "SUPERADMIN" || user.masjidId === masjidId)
+    )
+  } catch {
+    return false
+  }
+}
 
 const Signage = ({ masjidId }: { masjidId?: string }) => {
   const [displayedMasjidId, setDisplayedMasjidId] = useState<string>("")
   const [profile, setProfile] = useState<MasjidProfileResponse>()
   const [settings, setSettings] = useState<MasjidSettingsResponse>()
-  const [prayerTime, setPrayerTime] = useState<PrayerTimeResponse>()
+  const [yearly, setYearly] = useState<{
+    key: string
+    data: JAKIMPrayerTimesResponse
+  }>()
+  const [today, setToday] = useState<string>("") // in the masjid's timezone
   const [doNotDisturb, setDoNotDisturb] = useState<boolean>(false)
   const [showAzanAnnouncement, setShowAzanAnnouncement] =
     useState<boolean>(false)
-  const [azanPrayerName, setAzanPrayerName] = useState<string>("")
+  const [azanPrayerKey, setAzanPrayerKey] = useState<PrayerName>()
   const [isFullScreen, setIsFullScreen] = useState<boolean>(false)
   const [carouselItems, setCarouselItems] = useState<CarouselItem[]>([])
   const [totalCarouselDuration, setTotalCarouselDuration] = useState<number>(0) // seconds
   const [isOfflineMode, setIsOfflineMode] = useState<boolean>(false)
-  const [jakimDown, setJakimDown] = useState<boolean>(false)
+  const [sourceDown, setSourceDown] = useState<boolean>(false)
   const [zoomLevel, setZoomLevel] = useState<number>(0.85)
   const [azanImages, setAzanImages] = useState<AzanImagesResponse | null>(null)
+
+  const lang = normalizeSignageLang(settings?.settings?.language)
+  const t = signage[lang]
+  const timezone = settings?.timezone || DEFAULT_TIMEZONE
+  const prayerMethod = settings?.prayerMethod || "JAKIM"
+  const locationKey = settings ? getLocationKey(settings) : ""
+  const serverZoom = settings?.settings?.zoomLevel ?? 0.85
+  const sourceName = prayerMethod === "JAKIM" ? "JAKIM" : "Muhammadiyah"
+
+  // The location of the latest settings, to drop late responses for old ones
+  const locationKeyRef = useRef<string>("")
+  const lastPrayerTimeRef = useRef<{
+    key: string
+    value: PrayerTimeResponse
+  }>()
+
+  const computedPrayerTime = useMemo(
+    () =>
+      yearly && yearly.key === locationKey
+        ? getPrayerTimeFromYearlyData(yearly.data, new Date(), {
+            lang,
+            timezone,
+            method: prayerMethod,
+          })
+        : null,
+    [yearly, locationKey, today, lang, timezone, prayerMethod]
+  )
+
+  if (computedPrayerTime) {
+    lastPrayerTimeRef.current = { key: locationKey, value: computedPrayerTime }
+  }
+
+  // If today is not in the data (new year while offline), keep showing the last
+  // times of the same location
+  const prayerTime =
+    computedPrayerTime ??
+    (lastPrayerTimeRef.current?.key === locationKey
+      ? lastPrayerTimeRef.current.value
+      : undefined)
 
   const handleZoomIn = async () => {
     const newZoom = Math.min(zoomLevel + 0.05, 1.5)
@@ -71,57 +151,54 @@ const Signage = ({ masjidId }: { masjidId?: string }) => {
   }
 
   const saveZoomLevel = async (zoom: number) => {
-    try {
-      await fetchJson(`/api/masjid/${displayedMasjidId}/settings`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ zoomLevel: zoom }),
-      })
-    } catch (error) {
-      console.error("Failed to save zoom level:", error)
+    if (canSaveSettings(displayedMasjidId)) {
+      try {
+        await fetchJson(`/api/masjid/${displayedMasjidId}/settings`, {
+          method: "PATCH",
+          body: JSON.stringify({ zoomLevel: zoom }),
+        })
+        removeZoomOverride(displayedMasjidId)
+        return
+      } catch (error) {
+        console.warn("Failed to save zoom level:", error)
+      }
     }
+
+    saveZoomOverride(displayedMasjidId, zoom, serverZoom)
+  }
+
+  // Error text in the display's language. Settings may not be loaded yet, so
+  // the language comes from the cache.
+  const getErrorText = (
+    error: { message?: string },
+    key: "profileError" | "settingsError" | "carouselError"
+  ) => {
+    const tvLang = normalizeSignageLang(
+      getSettingsFromStorage(displayedMasjidId)?.settings?.language
+    )
+
+    return tvLang !== "en" && error.message
+      ? translateApiError(error.message, tvLang)
+      : signage[tvLang][key]
   }
 
   const getNewsTexts = () => {
     return settings?.settings?.newsTexts
   }
 
-  // Get the next prayer time and name
+  // Get the next prayer time and name (syuruk is not a prayer)
   const getNextPrayer = () => {
     if (!prayerTime) {
-      return { time: undefined, name: undefined }
-    }
-
-    const ptLabels = {
-      en: ["Fajr", "Syuruk", "Dhuhr", "Asr", "Maghrib", "Isha"],
-      ms: ["Subuh", "Syuruk", "Zohor", "Asar", "Maghrib", "Isyak"],
+      return { time: undefined, key: undefined }
     }
 
     const now = moment()
+    const key =
+      VALID_PRAYER_NAMES.find((k) =>
+        now.isBefore(timeToday(prayerTime[k], timezone))
+      ) ?? "fajr" // all prayers have passed: tomorrow's Fajr
 
-    // Find the next prayer (excluding Syuruk)
-    for (let i = 0; i < ptLabels.en.length; i++) {
-      const ptLabelEn = ptLabels.en[i].toLowerCase()
-
-      if (ptLabelEn === "syuruk") {
-        continue
-      }
-
-      const ptTime = moment(prayerTime[ptLabelEn], "HH:mm")
-
-      if (now.isBefore(ptTime)) {
-        return {
-          time: prayerTime[ptLabelEn],
-          name: ptLabels.ms[i],
-        }
-      }
-    }
-
-    // If all prayers have passed, return tomorrow's Fajr
-    return {
-      time: prayerTime.fajr,
-      name: "Subuh",
-    }
+    return { time: prayerTime[key], key }
   }
 
   // Get the current prayer that has started (for Iqamah countdown)
@@ -130,38 +207,13 @@ const Signage = ({ masjidId }: { masjidId?: string }) => {
       return { time: undefined, name: undefined, key: undefined }
     }
 
-    const ptLabels = {
-      en: ["Fajr", "Syuruk", "Dhuhr", "Asr", "Maghrib", "Isha"],
-      ms: ["Subuh", "Syuruk", "Zohor", "Asar", "Maghrib", "Isyak"],
-    }
-
     const now = moment()
+    const key =
+      [...VALID_PRAYER_NAMES]
+        .reverse()
+        .find((k) => now.isAfter(timeToday(prayerTime[k], timezone))) ?? "isha" // no prayer has passed today
 
-    // Find the latest prayer that has passed (excluding Syuruk)
-    for (let i = ptLabels.en.length - 1; i >= 0; i--) {
-      const ptLabelEn = ptLabels.en[i].toLowerCase()
-
-      if (ptLabelEn === "syuruk") {
-        continue
-      }
-
-      const ptTime = moment(prayerTime[ptLabelEn], "HH:mm")
-
-      if (now.isAfter(ptTime)) {
-        return {
-          time: prayerTime[ptLabelEn],
-          name: ptLabels.ms[i],
-          key: ptLabelEn,
-        }
-      }
-    }
-
-    // If no prayer has passed today, return last prayer (Isha)
-    return {
-      time: prayerTime.isha,
-      name: "Isyak",
-      key: "isha",
-    }
+    return { time: prayerTime[key], name: t.prayers[key], key }
   }
 
   // Get the iqamah time for the current prayer
@@ -193,11 +245,7 @@ const Signage = ({ masjidId }: { masjidId?: string }) => {
       return prayerTime?.hijri
     }
 
-    const now = moment()
-    const maghribTime = moment(prayerTime.maghrib, "HH:mm")
-    const midnight = moment().endOf("day")
-
-    if (now.isAfter(maghribTime) && now.isBefore(midnight)) {
+    if (moment().isAfter(timeToday(prayerTime.maghrib, timezone))) {
       return prayerTime.hijriTomorrow
     }
 
@@ -219,7 +267,7 @@ const Signage = ({ masjidId }: { masjidId?: string }) => {
 
       setDisplayedMasjidId(demoMasjid.id)
     } catch (error) {
-      toast.error("An error occurred while fetching masjid profile.")
+      toast.error(t.masjidError)
     }
   }
 
@@ -229,7 +277,6 @@ const Signage = ({ masjidId }: { masjidId?: string }) => {
       const cachedProfile = getProfileFromStorage(displayedMasjidId)
       if (cachedProfile) {
         setProfile(cachedProfile)
-        document.title = `Paparan ${toSentenceCase(cachedProfile.type)} ${cachedProfile.name} | PTM`
       }
 
       // Fetch fresh data
@@ -240,50 +287,56 @@ const Signage = ({ masjidId }: { masjidId?: string }) => {
       setProfile(data)
       saveProfileToStorage(data, displayedMasjidId)
       setIsOfflineMode(false) // Successfully fetched, not offline
-
-      document.title = `Paparan ${toSentenceCase(data.type)} ${data.name} | PTM`
     } catch (error) {
       // If API fails and we have cached data, use it silently
       const cachedProfile = getProfileFromStorage(displayedMasjidId)
       if (cachedProfile && !profile) {
         setProfile(cachedProfile)
         setIsOfflineMode(true) // Using cache, offline mode
-        document.title = `Paparan ${toSentenceCase(cachedProfile.type)} ${cachedProfile.name} | PTM`
         console.warn("Using cached profile due to network error")
       } else if (!cachedProfile) {
-        toast.error(
-          error.message ?? "Error berlaku semasa mengakses profil masjid."
-        )
+        toast.error(getErrorText(error, "profileError"))
       }
     }
   }
 
-  const fetchPrayerTime = async (city: string, countryCode: string) => {
-    const year = new Date().getFullYear()
+  // Show the cached yearly timetable at once (instant and offline-safe)
+  const showCachedPrayerData = (
+    s: MasjidSettingsResponse,
+    year: number
+  ): boolean => {
+    const key = getLocationKey(s)
+    locationKeyRef.current = key
 
-    // Use localStorage yearly data for instant, offline-safe display
-    const cachedYearly = getYearlyDataFromStorage(city, countryCode, year)
-    if (cachedYearly) {
-      const computed = getPrayerTimeFromYearlyData(cachedYearly, new Date())
-      if (computed) {
-        setPrayerTime(computed)
-        setJakimDown(false)
-      }
+    const cached = getCachedYearly(s, year)
+    if (cached) {
+      setYearly({ key, data: cached })
+      setSourceDown(false)
     }
 
+    return !!cached
+  }
+
+  const fetchPrayerData = async (s: MasjidSettingsResponse) => {
+    const key = getLocationKey(s)
+    const year = moment()
+      .tz(s.timezone || DEFAULT_TIMEZONE)
+      .year()
+    const hasCache = showCachedPrayerData(s, year)
+
     try {
-      const freshYearly = await fetchJson<JAKIMPrayerTimesResponse>(
-        `/api/prayer/yearly?city=${encodeURIComponent(city)}&countryCode=${countryCode}`
+      const fresh = await fetchJson<JAKIMPrayerTimesResponse>(
+        `/api/prayer/yearly?masjidId=${displayedMasjidId}&year=${year}`
       )
-      saveYearlyDataToStorage(freshYearly, city, countryCode, year)
-      const computed = getPrayerTimeFromYearlyData(freshYearly, new Date())
-      if (computed) {
-        setPrayerTime(computed)
-        setJakimDown(false)
+      saveYearlyDataToStorage(fresh, key, year)
+
+      if (locationKeyRef.current === key) {
+        setYearly({ key, data: fresh })
+        setSourceDown(false)
       }
     } catch {
-      if (!cachedYearly) {
-        setJakimDown(true)
+      if (!hasCache) {
+        setSourceDown(true)
       } else {
         setIsOfflineMode(true)
         console.warn("Using cached yearly prayer data due to network error")
@@ -299,7 +352,6 @@ const Signage = ({ masjidId }: { masjidId?: string }) => {
       const cachedSettings = getSettingsFromStorage(displayedMasjidId)
       if (cachedSettings) {
         setSettings(cachedSettings)
-        setZoomLevel(cachedSettings.settings?.zoomLevel ?? 0.85)
         resolvedSettings = cachedSettings
       }
 
@@ -310,7 +362,6 @@ const Signage = ({ masjidId }: { masjidId?: string }) => {
 
       setSettings(freshSettings)
       saveSettingsToStorage(freshSettings, displayedMasjidId)
-      setZoomLevel(freshSettings.settings?.zoomLevel ?? 0.85)
       setIsOfflineMode(false)
       resolvedSettings = freshSettings
 
@@ -330,22 +381,19 @@ const Signage = ({ masjidId }: { masjidId?: string }) => {
       const cachedSettings = getSettingsFromStorage(displayedMasjidId)
       if (cachedSettings && !settings) {
         setSettings(cachedSettings)
-        setZoomLevel(cachedSettings.settings?.zoomLevel ?? 0.85)
         setIsOfflineMode(true)
         resolvedSettings = cachedSettings
         console.warn("Using cached settings due to network error")
       } else if (!cachedSettings) {
-        toast.error(
-          error.message ?? "An error occurred while fetching settings."
-        )
+        toast.error(getErrorText(error, "settingsError"))
       } else {
         resolvedSettings = cachedSettings
       }
     }
 
-    // Fetch prayer time separately so JAKIM errors are handled independently
+    // Fetch prayer time separately so its errors are handled independently
     if (resolvedSettings) {
-      await fetchPrayerTime(resolvedSettings.city, resolvedSettings.countryCode)
+      await fetchPrayerData(resolvedSettings)
     }
   }
 
@@ -368,7 +416,10 @@ const Signage = ({ masjidId }: { masjidId?: string }) => {
       )
 
       if (data.length === 0) {
-        toast.warn("No carousels found. Default displays are provided.")
+        const tvSettings = getSettingsFromStorage(displayedMasjidId)?.settings
+        toast.warn(
+          signage[normalizeSignageLang(tvSettings?.language)].noCarousels
+        )
       }
 
       data = data.filter((item) => !item.hidden)
@@ -400,9 +451,7 @@ const Signage = ({ masjidId }: { masjidId?: string }) => {
         }
         console.warn("Using cached carousel due to network error")
       } else if (!cachedCarousel) {
-        toast.error(
-          error.message ?? "An error occurred while fetching carousels."
-        )
+        toast.error(getErrorText(error, "carouselError"))
       }
     }
   }
@@ -436,18 +485,8 @@ const Signage = ({ masjidId }: { masjidId?: string }) => {
   }
 
   // Get the azan image path for a specific prayer
-  const getAzanImagePath = (prayerName: string): string | undefined => {
-    if (!azanImages) return undefined
-
-    const prayerNameLower = prayerName.toLowerCase()
-
-    // Map Malay/English prayer names to prayer keys
-    const prayerKey = PRAYER_NAME_MAP[prayerNameLower]
-    if (!prayerKey) return undefined
-
-    // Get the field name using utility function
-    const fieldName = getPrayerImageFieldName(prayerKey)
-    const fileName = azanImages[fieldName]
+  const getAzanImagePath = (prayerKey: PrayerName): string | undefined => {
+    const fileName = azanImages?.[getPrayerImageFieldName(prayerKey)]
     if (!fileName) return undefined
 
     return `/api/masjid/${displayedMasjidId}/azan-images/${fileName}`
@@ -468,25 +507,19 @@ const Signage = ({ masjidId }: { masjidId?: string }) => {
     const cachedProfile = getProfileFromStorage(displayedMasjidId)
     if (cachedProfile && !profile) {
       setProfile(cachedProfile)
-      document.title = `Paparan ${toSentenceCase(cachedProfile.type)} ${cachedProfile.name} | PTM`
     }
 
     const cachedSettings = getSettingsFromStorage(displayedMasjidId)
     if (cachedSettings && !settings) {
       setSettings(cachedSettings)
-      setZoomLevel(cachedSettings.settings?.zoomLevel ?? 0.85)
 
       // Prefer yearly data for accurate, offline-safe prayer times
-      const year = new Date().getFullYear()
-      const cachedYearly = getYearlyDataFromStorage(
-        cachedSettings.city,
-        cachedSettings.countryCode,
-        year
+      showCachedPrayerData(
+        cachedSettings,
+        moment()
+          .tz(cachedSettings.timezone || DEFAULT_TIMEZONE)
+          .year()
       )
-      if (cachedYearly) {
-        const computed = getPrayerTimeFromYearlyData(cachedYearly, new Date())
-        if (computed) setPrayerTime(computed)
-      }
     }
 
     const cachedCarousel = getCarouselFromStorage(displayedMasjidId)
@@ -494,6 +527,34 @@ const Signage = ({ masjidId }: { masjidId?: string }) => {
       setCarouselItems(cachedCarousel)
     }
   }, [displayedMasjidId])
+
+  // Roll over to the next day at midnight in the masjid's timezone
+  useEffect(() => {
+    const tick = () => setToday(moment().tz(timezone).format("YYYY-MM-DD"))
+    tick()
+    const interval = setInterval(tick, 1000)
+    return () => clearInterval(interval)
+  }, [timezone])
+
+  useEffect(() => {
+    if (!displayedMasjidId || !settings?.settings) {
+      return
+    }
+
+    setZoomLevel(resolveZoomLevel(displayedMasjidId, serverZoom))
+  }, [displayedMasjidId, serverZoom, !settings?.settings])
+
+  useEffect(() => {
+    if (settings?.settings) {
+      document.documentElement.lang = lang
+    }
+  }, [lang, !settings?.settings])
+
+  useEffect(() => {
+    if (profile) {
+      document.title = t.pageTitle(toSentenceCase(profile.type), profile.name)
+    }
+  }, [profile, lang])
 
   useEffect(() => {
     if (!displayedMasjidId) {
@@ -535,21 +596,21 @@ const Signage = ({ masjidId }: { masjidId?: string }) => {
   if (!displayedMasjidId || !settings?.settings) {
     return (
       <div className="flex flex-col justify-center w-full h-screen bg-primary-darker">
-        {jakimDown && (
+        {sourceDown && (
           <div className="flex flex-col items-center justify-center w-full h-full p-8 text-white">
             <div className="text-9xl mb-8">⚠️</div>
             <h1 className="text-6xl font-bold mb-6 text-center text-yellow-300">
-              JAKIM Tidak Dapat Dicapai
+              {t.sourceDownTitle(sourceName)}
             </h1>
             <p className="text-3xl text-center mb-4 text-red-200">
-              Tiada data waktu solat untuk tahun ini.
+              {t.sourceDownNoData}
             </p>
             <p className="text-2xl text-center text-red-300">
-              Sila semak sambungan internet atau hubungi pentadbir.
+              {t.sourceDownAction}
             </p>
           </div>
         )}
-        {!jakimDown && <LoadingIndicator />}
+        {!sourceDown && <LoadingIndicator />}
       </div>
     )
   }
@@ -558,32 +619,34 @@ const Signage = ({ masjidId }: { masjidId?: string }) => {
     <div
       className={`relative flex flex-col justify-start w-full h-screen bg-${settings.settings.theme}-darker overflow-hidden`}
     >
-      {/* JAKIM down overlay — shown when prayer data is unavailable and API is unreachable */}
-      {jakimDown && !prayerTime && (
+      {/* Source down overlay — shown when prayer data is unavailable and API is unreachable */}
+      {sourceDown && !prayerTime && (
         <div className="absolute inset-0 z-50 flex flex-col items-center justify-center bg-red-900/95 text-white p-8">
           <div className="text-9xl mb-8">⚠️</div>
           <h1 className="text-6xl font-bold mb-6 text-center text-yellow-300">
-            JAKIM Tidak Dapat Dicapai
+            {t.sourceDownTitle(sourceName)}
           </h1>
           <p className="text-3xl text-center mb-4 text-red-200">
-            Tiada data waktu solat untuk tahun ini.
+            {t.sourceDownNoData}
           </p>
           <p className="text-2xl text-center text-red-300">
-            Sila semak sambungan internet atau hubungi pentadbir.
+            {t.sourceDownAction}
           </p>
         </div>
       )}
 
       {/* Show Azan Announcement outside zoom container to cover entire screen */}
-      {showAzanAnnouncement && azanPrayerName && prayerTime && (
+      {showAzanAnnouncement && azanPrayerKey && prayerTime && (
         <AzanAnnouncement
           theme={settings.settings.theme}
-          prayerName={azanPrayerName}
+          lang={lang}
+          timezone={timezone}
+          prayerName={t.prayers[azanPrayerKey]}
           duration={settings.settings.azanAnnouncementDuration || 5}
-          imagePath={getAzanImagePath(azanPrayerName)}
+          imagePath={getAzanImagePath(azanPrayerKey)}
           onComplete={() => {
             setShowAzanAnnouncement(false)
-            setAzanPrayerName("")
+            setAzanPrayerKey(undefined)
           }}
         />
       )}
@@ -596,7 +659,12 @@ const Signage = ({ masjidId }: { masjidId?: string }) => {
           height: `${100 / zoomLevel}%`,
         }}
       >
-        {doNotDisturb && <DoNotDisturbScreen />}
+        {doNotDisturb && (
+          <DoNotDisturbScreen
+            lang={lang}
+            timezone={timezone}
+          />
+        )}
 
         <Profile
           theme={settings.settings.theme}
@@ -616,11 +684,13 @@ const Signage = ({ masjidId }: { masjidId?: string }) => {
             <MyClock
               theme={settings.settings.theme}
               hourFormat={settings.settings.clockHourFormat}
+              timezone={timezone}
             />
             <div className="flex-1">
               <PrayerTimetable
                 theme={settings.settings.theme}
-                lang={settings.settings.language}
+                lang={lang}
+                timezone={timezone}
                 prayerTime={prayerTime}
                 azanAudioPath={settings.settings.notifyPrayerTimeSound}
                 timeUntilIqamah={settings.settings.timeUntilIqamah}
@@ -639,11 +709,13 @@ const Signage = ({ masjidId }: { masjidId?: string }) => {
                   settings.settings.minutesBeforeAzanCountdown || 10
                 }
                 nextPrayerTime={getNextPrayer().time}
-                nextPrayerName={getNextPrayer().name}
-                onAzanTimeReached={(prayerName: string) => {
+                nextPrayerKey={getNextPrayer().key}
+                lang={lang}
+                timezone={timezone}
+                onAzanTimeReached={(prayerKey) => {
                   // Only show azan if we have valid prayer data
                   if (prayerTime && getNextPrayer().time) {
-                    setAzanPrayerName(prayerName)
+                    setAzanPrayerKey(prayerKey)
                     setShowAzanAnnouncement(true)
                   }
                 }}
@@ -659,6 +731,8 @@ const Signage = ({ masjidId }: { masjidId?: string }) => {
                 timeUntilPrayerEnds={settings.settings.timeUntilPrayerEnds}
                 prayerTime={getCurrentPrayer().time}
                 prayerName={getCurrentPrayer().name}
+                lang={lang}
+                timezone={timezone}
                 togglePrayerMode={(isOn: boolean) => setDoNotDisturb(isOn)}
               />
             )}
@@ -680,9 +754,8 @@ const Signage = ({ masjidId }: { masjidId?: string }) => {
 
       {/* Offline Mode Indicator */}
       {isOfflineMode && (
-        <div className="absolute z-20 flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white rounded-lg shadow-lg top-2 right-2 bg-red-600/90 backdrop-blur-sm">
-          <MdWifiOff className="text-xl" />
-          <span>Mode Luar Talian</span>
+        <div className="absolute z-20 flex items-center justify-center p-2 text-white rounded-lg shadow-lg bottom-14 right-2 bg-red-600/90 backdrop-blur-sm">
+          <MdWifiOff className="text-2xl" />
         </div>
       )}
 
@@ -690,14 +763,14 @@ const Signage = ({ masjidId }: { masjidId?: string }) => {
         <button
           className="p-2 text-4xl transition duration-500 transform rounded-lg bg-primary opacity-10 hover:opacity-100"
           onClick={handleZoomIn}
-          title="Zoom In"
+          title={t.zoomIn}
         >
           <MdZoomIn />
         </button>
         <button
           className="p-2 text-4xl transition duration-500 transform rounded-lg bg-primary opacity-10 hover:opacity-100"
           onClick={handleZoomOut}
-          title="Zoom Out"
+          title={t.zoomOut}
         >
           <MdZoomOut />
         </button>
@@ -712,7 +785,7 @@ const Signage = ({ masjidId }: { masjidId?: string }) => {
               setIsFullScreen(true)
             }
           }}
-          title={isFullScreen ? "Exit Fullscreen" : "Fullscreen"}
+          title={isFullScreen ? t.exitFullscreen : t.fullscreen}
         >
           {isFullScreen ? <MdFullscreenExit /> : <MdFullscreen />}
         </button>

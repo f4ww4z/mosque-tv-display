@@ -63,6 +63,7 @@ services:
       ROOT_FILES_PATH: /app/storage
       DATABASE_URL: "postgresql://${DB_NAME}:${DB_PASSWORD}@db:5432/${DB_NAME}?schema=public"
       JAKIM_API_URL: ${JAKIM_API_URL}
+      KHGT_API_URL: ${KHGT_API_URL:-https://api-khgt.muhammadiyah.or.id/api/sholat}
     depends_on:
       db:
         condition: service_healthy

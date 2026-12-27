@@ -1,3 +1,4 @@
+import { locationSelect, toLocationKey } from "lib/location"
 import prisma from "lib/prisma"
 import { handleRequest } from "lib/requests"
 import { NextRequest, NextResponse } from "next/server"
@@ -8,6 +9,25 @@ import {
 
 export const dynamic = "force-dynamic"
 export const revalidate = 0
+
+const PATCHABLE_FIELDS: (keyof MasjidSettingsUpdateRequest)[] = [
+  "language",
+  "clockHourFormat",
+  "timeUntilIqamah",
+  "timeUntilIqamahFajr",
+  "timeUntilIqamahDhuhr",
+  "timeUntilIqamahAsr",
+  "timeUntilIqamahMaghrib",
+  "timeUntilIqamahIsha",
+  "notifyPrayerTimeSound",
+  "timeUntilPrayerEnds",
+  "timeBetweenSlideshows",
+  "minutesBeforeAzanCountdown",
+  "azanAnnouncementDuration",
+  "newsTexts",
+  "theme",
+  "zoomLevel",
+]
 
 export async function GET(
   req: NextRequest,
@@ -24,11 +44,7 @@ export async function GET(
           type: true,
           name: true,
           country: true,
-          city: {
-            select: {
-              name: true,
-            },
-          },
+          ...locationSelect,
           settings: {
             select: {
               language: true,
@@ -66,8 +82,11 @@ export async function GET(
       const res: MasjidSettingsResponse = {
         type: masjid.type,
         name: masjid.name,
-        city: masjid.city.name,
+        city: masjid.city?.name ?? masjid.locationName,
         countryCode: masjid.country === "Malaysia" ? "MY" : "ID", // 'MY' or 'ID'
+        timezone: masjid.timezone,
+        prayerMethod: masjid.prayerMethod,
+        locationKey: toLocationKey(masjid),
         settings: masjid.settings,
       }
 
@@ -81,62 +100,59 @@ export async function PUT(
   req: NextRequest,
   { params }: { params: { masjidId: string } }
 ) {
-  return handleRequest(
-    req,
-    async () => {
-      const data: MasjidSettingsUpdateRequest = await req.json()
+  return handleRequest(req, async () => {
+    const data: MasjidSettingsUpdateRequest = await req.json()
 
-      await prisma.masjidSettings.update({
-        where: {
-          masjidId: params.masjidId,
-        },
-        data: {
-          language: data.language,
-          clockHourFormat: data.clockHourFormat,
-          timeUntilIqamah: data.timeUntilIqamah,
-          timeUntilIqamahFajr: data.timeUntilIqamahFajr,
-          timeUntilIqamahDhuhr: data.timeUntilIqamahDhuhr,
-          timeUntilIqamahAsr: data.timeUntilIqamahAsr,
-          timeUntilIqamahMaghrib: data.timeUntilIqamahMaghrib,
-          timeUntilIqamahIsha: data.timeUntilIqamahIsha,
-          notifyPrayerTimeSound: data.notifyPrayerTimeSound,
-          timeUntilPrayerEnds: data.timeUntilPrayerEnds,
-          timeBetweenSlideshows: data.timeBetweenSlideshows,
-          minutesBeforeAzanCountdown: data.minutesBeforeAzanCountdown,
-          azanAnnouncementDuration: data.azanAnnouncementDuration,
-          newsTexts: data.newsTexts,
-          theme: data.theme,
-          zoomLevel: data.zoomLevel,
-        },
-      })
+    await prisma.masjidSettings.update({
+      where: {
+        masjidId: params.masjidId,
+      },
+      data: {
+        language: data.language,
+        clockHourFormat: data.clockHourFormat,
+        timeUntilIqamah: data.timeUntilIqamah,
+        timeUntilIqamahFajr: data.timeUntilIqamahFajr,
+        timeUntilIqamahDhuhr: data.timeUntilIqamahDhuhr,
+        timeUntilIqamahAsr: data.timeUntilIqamahAsr,
+        timeUntilIqamahMaghrib: data.timeUntilIqamahMaghrib,
+        timeUntilIqamahIsha: data.timeUntilIqamahIsha,
+        notifyPrayerTimeSound: data.notifyPrayerTimeSound,
+        timeUntilPrayerEnds: data.timeUntilPrayerEnds,
+        timeBetweenSlideshows: data.timeBetweenSlideshows,
+        minutesBeforeAzanCountdown: data.minutesBeforeAzanCountdown,
+        azanAnnouncementDuration: data.azanAnnouncementDuration,
+        newsTexts: data.newsTexts,
+        theme: data.theme,
+        zoomLevel: data.zoomLevel,
+      },
+    })
 
-      return NextResponse.json({ success: true })
-    },
-    false
-  )
+    return NextResponse.json({ success: true })
+  })
 }
 
 export async function PATCH(
   req: NextRequest,
   { params }: { params: { masjidId: string } }
 ) {
-  return handleRequest(
-    req,
-    async () => {
-      const data: Partial<MasjidSettingsUpdateRequest> = await req.json()
+  return handleRequest(req, async () => {
+    const data: Partial<MasjidSettingsUpdateRequest> = await req.json()
 
-      // Extract worldClocks and worldClockBackground as they need special handling
-      const { worldClocks, worldClockBackground, ...updateData } = data
+    // Other fields (logo, world clocks) have their own upload routes
+    const updateData = Object.fromEntries(
+      PATCHABLE_FIELDS.filter((key) => data?.[key] !== undefined).map((key) => [
+        key,
+        data[key],
+      ])
+    )
 
-      await prisma.masjidSettings.update({
-        where: {
-          masjidId: params.masjidId,
-        },
-        data: updateData,
-      })
+    await prisma.masjidSettings.update({
+      where: {
+        masjidId: params.masjidId,
+      },
+      data: updateData,
+    })
 
-      return NextResponse.json({ success: true })
-    },
-    false
-  )
+    return NextResponse.json({ success: true })
+  })
 }

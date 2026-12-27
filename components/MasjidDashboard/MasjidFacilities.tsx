@@ -6,6 +6,7 @@ import LoadingIndicator from "components/LoadingIndicator"
 import Modal from "components/Modal"
 import { getJWTToken } from "lib/auth"
 import fetchJson from "lib/fetchJson"
+import { errorText, getUiLang, UI_LANG_HEADER, useT } from "lib/i18n"
 import { formatFileSize, getExtension } from "lib/string"
 import Image from "next/image"
 import { useEffect, useState } from "react"
@@ -25,6 +26,7 @@ import {
 const maxFileSizeInMb = 50
 
 const MasjidFacilities = ({ id }: { id: string }) => {
+  const t = useT()
   const [items, setItems] = useState<BriefFacilityResponse[]>([])
   const [loading, setLoading] = useState(true)
   const [createNewModalOpen, setCreateNewModalOpen] = useState(false)
@@ -44,9 +46,7 @@ const MasjidFacilities = ({ id }: { id: string }) => {
 
       setItems(data)
     } catch (error) {
-      toast.error(
-        error.message ?? "Error berlaku semasa mengambil fasiliti-fasiliti."
-      )
+      toast.error(errorText(error, t.facilities.loadError))
     }
 
     setLoading(false)
@@ -58,7 +58,7 @@ const MasjidFacilities = ({ id }: { id: string }) => {
     }
 
     if (!loading && items.length === 0) {
-      return <p>Tiada fasiliti-fasiliti ditemui.</p>
+      return <p>{t.facilities.empty}</p>
     }
 
     return (
@@ -69,7 +69,7 @@ const MasjidFacilities = ({ id }: { id: string }) => {
             className="relative flex items-center py-4 overflow-hidden text-white transition bg-primary hover:bg-primary-light w-[480px] hover:cursor-pointer rounded-2xl"
           >
             <div className="flex flex-col p-2 mx-2 text-lg">
-              <span className="text-sm">Nama:</span>
+              <span className="text-sm">{t.common.nameColon}</span>
               <span className="mb-2 text-2xl font-bold">{item.name}</span>
               {item.pictures[0] &&
                 (["mp4", "mov", "avi"].includes(
@@ -108,7 +108,7 @@ const MasjidFacilities = ({ id }: { id: string }) => {
                   <span className="text-3xl">
                     <MdEdit />
                   </span>
-                  <span className="text-base">Kemaskini</span>
+                  <span className="text-base">{t.common.update}</span>
                 </button>
                 <button
                   className="flex items-center gap-1 px-3 py-2 transition rounded-lg bg-primary-lighter/40 hover:bg-primary-lighter flex-nowrap"
@@ -123,7 +123,7 @@ const MasjidFacilities = ({ id }: { id: string }) => {
                   <span className="text-3xl">
                     <BiSolidImageAdd />
                   </span>
-                  <span className="text-base">Muat naik gambar</span>
+                  <span className="text-base">{t.common.uploadPicture}</span>
                 </button>
                 <button
                   className="flex items-center gap-1 px-3 py-2 transition rounded-lg bg-red-light/40 hover:bg-red-light flex-nowrap"
@@ -138,7 +138,7 @@ const MasjidFacilities = ({ id }: { id: string }) => {
                   <span className="text-2xl py-[3px]">
                     <FaTrash />
                   </span>
-                  <span className="text-base">Padam</span>
+                  <span className="text-base">{t.common.delete}</span>
                 </button>
               </div>
             </div>
@@ -175,21 +175,13 @@ const MasjidFacilities = ({ id }: { id: string }) => {
           }
         )
 
-        toast.success("Fasiliti berjaya ditambah!")
+        toast.success(t.facilities.added)
 
         fetchData()
         setCreateNewModalOpen(false)
       } catch (error) {
-        setErrorMessage(
-          error.message ??
-            error.error ??
-            "Error berlaku semasa membuat fasiliti baharu."
-        )
-        toast.error(
-          error.message ??
-            error.error ??
-            "Error berlaku semasa membuat fasiliti baharu."
-        )
+        setErrorMessage(errorText(error, t.facilities.addError))
+        toast.error(errorText(error, t.facilities.addError))
       }
 
       setLoadingCreate(false)
@@ -197,7 +189,9 @@ const MasjidFacilities = ({ id }: { id: string }) => {
 
     return (
       <div className="flex flex-col max-w-screen-sm p-4 rounded-lg w-80 lg:w-[512px] bg-primary-darker">
-        <h1 className="mb-4 text-2xl font-bold">Tambah Fasiliti Baharu</h1>
+        <h1 className="mb-4 text-2xl font-bold">
+          {t.facilities.createHeading}
+        </h1>
 
         {errorMessage && (
           <p className="mb-4 text-lg text-error-light">{errorMessage}</p>
@@ -208,14 +202,14 @@ const MasjidFacilities = ({ id }: { id: string }) => {
           onSubmit={handleSubmit}
         >
           <div className="flex flex-col gap-2">
-            <label htmlFor="title">Nama Fasiliti</label>
+            <label htmlFor="title">{t.facilities.name}</label>
             <input
               type="text"
               id="name"
               name="name"
               className="p-2 text-md rounded-xl bg-primary-light"
               required
-              placeholder="Contoh: Dewan Serbaguna"
+              placeholder={t.facilities.namePlaceholder}
               value={newFacility.name}
               onChange={(e) =>
                 setNewFacility({ ...newFacility, name: e.target.value })
@@ -224,13 +218,13 @@ const MasjidFacilities = ({ id }: { id: string }) => {
           </div>
 
           <div className="flex flex-col gap-2">
-            <label htmlFor="description">Penerangan</label>
+            <label htmlFor="description">{t.common.description}</label>
             <textarea
               id="description"
               name="description"
               className="p-2 text-md rounded-xl bg-primary-light"
               required
-              placeholder="Contoh: Dewan serbaguna disamping bilik solat yang boleh memuat 100 orang."
+              placeholder={t.facilities.descriptionPlaceholder}
               value={newFacility.description}
               onChange={(e) =>
                 setNewFacility({ ...newFacility, description: e.target.value })
@@ -239,7 +233,7 @@ const MasjidFacilities = ({ id }: { id: string }) => {
           </div>
 
           <div className="flex flex-col gap-2">
-            <label htmlFor="location">Kapasiti Maksimum</label>
+            <label htmlFor="location">{t.facilities.capacity}</label>
             <input
               type="number"
               id="maxCapacity"
@@ -258,7 +252,7 @@ const MasjidFacilities = ({ id }: { id: string }) => {
           </div>
 
           <div className="flex flex-col gap-2">
-            <label htmlFor="location">Harga Sewa</label>
+            <label htmlFor="location">{t.facilities.rentPrice}</label>
             <input
               type="number"
               id="maxCapacity"
@@ -300,21 +294,23 @@ const MasjidFacilities = ({ id }: { id: string }) => {
                   htmlFor={unit}
                   className="text-md"
                 >
-                  {unit === "PER_HOUR" ? "Sejam" : "Sehari"}
+                  {unit === "PER_HOUR"
+                    ? t.facilities.perHour
+                    : t.facilities.perDay}
                 </label>
               </div>
             ))}
           </div>
 
           <div className="flex flex-col gap-2">
-            <label htmlFor="title">Nama Pengurus Fasiliti</label>
+            <label htmlFor="title">{t.facilities.picName}</label>
             <input
               type="text"
               id="picName"
               name="picName"
               className="p-2 text-md rounded-xl bg-primary-light"
               required
-              placeholder="Contoh: Ahmad"
+              placeholder={t.facilities.picPlaceholder}
               value={newFacility.picName}
               onChange={(e) =>
                 setNewFacility({ ...newFacility, picName: e.target.value })
@@ -323,14 +319,14 @@ const MasjidFacilities = ({ id }: { id: string }) => {
           </div>
 
           <div className="flex flex-col gap-2">
-            <label htmlFor="title">Nombor Pengurus Fasiliti</label>
+            <label htmlFor="title">{t.facilities.picPhone}</label>
             <input
               type="text"
               id="picPhone"
               name="picPhone"
               className="p-2 text-md rounded-xl bg-primary-light"
               required
-              placeholder="Contoh: Ahmad"
+              placeholder={t.facilities.picPlaceholder}
               value={newFacility.picName}
               onChange={(e) =>
                 setNewFacility({ ...newFacility, picPhone: e.target.value })
@@ -344,7 +340,7 @@ const MasjidFacilities = ({ id }: { id: string }) => {
             disabled={loadingCreate}
           >
             <span className="text-lg">
-              {loadingCreate ? "Memuat naik..." : "Tambah"}
+              {loadingCreate ? t.common.uploading : t.common.add}
             </span>
           </button>
         </form>
@@ -585,7 +581,7 @@ const MasjidFacilities = ({ id }: { id: string }) => {
         const token = getJWTToken()
 
         if (!token) {
-          throw new Error("Sila log masuk untuk memaut naik maklumat ini.")
+          throw new Error(t.common.loginToUpload)
         }
 
         const res = await fetch(
@@ -594,6 +590,7 @@ const MasjidFacilities = ({ id }: { id: string }) => {
             method: "POST",
             headers: {
               Authorization: `Bearer ${token}`,
+              [UI_LANG_HEADER]: getUiLang(),
             },
             body: formData,
           }
@@ -605,18 +602,12 @@ const MasjidFacilities = ({ id }: { id: string }) => {
 
         await res.json()
 
-        toast.success(
-          `Gambar untuk fasiliti "${selectedItem.name}" berjaya dimuat naik!`
-        )
+        toast.success(t.facilities.pictureUploaded(selectedItem.name))
 
         fetchData()
         setUploadPictureModalOpen(false)
       } catch (error) {
-        toast.error(
-          error.message ??
-            error.error ??
-            "Error berlaku semasa memuat naik gambar."
-        )
+        toast.error(errorText(error, t.common.uploadPictureError))
       }
 
       setLoadingCreate(false)
@@ -624,25 +615,26 @@ const MasjidFacilities = ({ id }: { id: string }) => {
 
     if (!selectedItem) {
       setUploadPictureModalOpen(false)
-      return <p>Fasiliti tidak ditemui.</p>
+      return <p>{t.facilities.notFound}</p>
     }
 
     return (
       <div className="flex flex-col max-w-screen-sm p-4 rounded-lg w-[512px] bg-primary-darker">
-        <h1 className="mb-4 text-2xl font-bold">Muat Naik Gambar Baharu</h1>
+        <h1 className="mb-4 text-2xl font-bold">{t.common.uploadNewPicture}</h1>
         <form
           className="flex flex-col gap-4"
           onSubmit={handleSubmit}
         >
           <p>
-            Muat naik gambar untuk aktiviti<br></br>
+            {t.facilities.pictureFor}
+            <br></br>
             <span className="text-2xl italic font-bold">
               &quot;{selectedItem.name}&quot;
             </span>
           </p>
           <div className="flex flex-col gap-2">
             <label htmlFor="file">
-              Fail (disyorkan 1080p, max {maxFileSizeInMb}MB)
+              {t.dropzone.fileLabel(maxFileSizeInMb, "1080p")}
             </label>
             <div
               {...getRootProps()}
@@ -673,29 +665,28 @@ const MasjidFacilities = ({ id }: { id: string }) => {
                   )}
                 </div>
               ) : isDragActive ? (
-                <p>Letak fail disini...</p>
+                <p>{t.dropzone.dropHere}</p>
               ) : fileRejections.length > 0 ? (
                 <p className="font-bold text-error-light">
-                  {fileRejections[0].errors[0].message}
+                  {t.dropzone.error(fileRejections[0].errors[0])}
                 </p>
               ) : (
                 <>
-                  <p>
-                    Letak fail imej atau video di sini, atau klik untuk pilih
-                    fail...
-                  </p>
+                  <p>{t.dropzone.mediaPrompt}</p>
                   <p className="mt-1 font-semibold">
-                    (Max {maxFileSizeInMb}MB)
+                    {t.dropzone.max(maxFileSizeInMb)}
                   </p>
                 </>
               )}
 
               {isDragAccept && (
-                <p className="font-bold text-approveGreen">Fail diterima!</p>
+                <p className="font-bold text-approveGreen">
+                  {t.dropzone.accepted}
+                </p>
               )}
               {isDragReject && (
                 <p className="font-bold text-error-light">
-                  Fail tidak dapat diterima
+                  {t.dropzone.rejected}
                 </p>
               )}
             </div>
@@ -706,7 +697,7 @@ const MasjidFacilities = ({ id }: { id: string }) => {
             disabled={loadingCreate}
           >
             <span className="text-lg">
-              {loadingCreate ? "Memuat naik..." : "Muat Naik"}
+              {loadingCreate ? t.common.uploading : t.common.upload}
             </span>
           </button>
         </form>
@@ -836,7 +827,7 @@ const MasjidFacilities = ({ id }: { id: string }) => {
 
       <ZoomAndFade className="flex flex-col w-full mb-4">
         <h1 className="w-full mb-4 text-4xl font-bold">
-          Fasiliti-Fasiliti Masjid
+          {t.facilities.heading}
         </h1>
         <div className="flex items-center justify-between">
           <button
@@ -846,7 +837,7 @@ const MasjidFacilities = ({ id }: { id: string }) => {
             <span className="text-3xl">
               <IoMdRefresh />
             </span>
-            <span className="text-md">Muat semula</span>
+            <span className="text-md">{t.common.reload}</span>
           </button>
           <button
             className="flex items-center gap-1 py-2 pl-3 pr-4 ml-3 transition rounded-lg bg-primary-lighter hover:bg-primary-lighter/80 flex-nowrap"
@@ -855,7 +846,7 @@ const MasjidFacilities = ({ id }: { id: string }) => {
             <span className="text-3xl">
               <IoMdAdd />
             </span>
-            <span className="text-md">Tambah Baharu</span>
+            <span className="text-md">{t.common.addNew}</span>
           </button>
         </div>
       </ZoomAndFade>

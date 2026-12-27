@@ -1,9 +1,12 @@
 import bcrypt from "bcrypt"
-import fs from "fs"
+import {
+  createMasjidDirectories,
+  DEFAULT_NEWS_TEXTS,
+  DEFAULT_WORLD_CLOCKS,
+} from "lib/masjidDefaults"
 import prisma from "lib/prisma"
 import { handleRequest } from "lib/requests"
 import { NextRequest, NextResponse } from "next/server"
-import path from "path"
 import { ChoosePlanResponse, NewSubscriptionRequest } from "types/plan"
 
 export async function GET(req: NextRequest) {
@@ -172,47 +175,6 @@ export async function POST(req: NextRequest) {
         )
       }
 
-      const newsTexts = [
-        "Sila matikan telefon anda semasa solat",
-        "Sila jaga kebersihan masjid",
-        "Sila derma dengan murah hati",
-        "Sila ikuti SOP",
-        "Ingatlah, solat adalah tiang agama",
-        "Sila patuhi arahan petugas masjid",
-        "Jaga solat, jaga diri, jaga keluarga",
-      ]
-
-      const worldTimezones = [
-        {
-          city: "Makkah",
-          timezone: "Asia/Riyadh",
-        },
-        {
-          city: "Madinah",
-          timezone: "Asia/Riyadh",
-        },
-        {
-          city: "Baitul Maqdis",
-          timezone: "Asia/Jerusalem",
-        },
-        {
-          city: "Jakarta",
-          timezone: "Asia/Jakarta",
-        },
-        {
-          city: "Dubai",
-          timezone: "Asia/Dubai",
-        },
-        {
-          city: "Istanbul",
-          timezone: "Europe/Istanbul",
-        },
-        {
-          city: "London",
-          timezone: "Europe/London",
-        },
-      ]
-
       // Create masjid with 2 admins
       const masjid = await prisma.masjid.create({
         data: {
@@ -223,7 +185,7 @@ export async function POST(req: NextRequest) {
           address: data.masjid.address,
           cityId: data.masjid.city.id,
           postalCode: data.masjid.postalCode,
-          country: data.masjid.country,
+          country: "Malaysia", // sign-up only offers JAKIM locations
           phone: data.admins[0].phoneNumber,
           admins: {
             create: data.admins.map((admin) => ({
@@ -236,10 +198,10 @@ export async function POST(req: NextRequest) {
           },
           settings: {
             create: {
-              newsTexts,
+              newsTexts: DEFAULT_NEWS_TEXTS.ms,
               worldClocks: {
                 createMany: {
-                  data: worldTimezones,
+                  data: DEFAULT_WORLD_CLOCKS,
                 },
               },
             },
@@ -250,30 +212,7 @@ export async function POST(req: NextRequest) {
         },
       })
 
-      const rootDir = process.env.ROOT_FILES_PATH
-
-      const masjidDir = path.join(rootDir, "masjid", masjid.id)
-
-      fs.mkdirSync(path.join(masjidDir, "carousels"), { recursive: true })
-
-      const demoWorldClocksDir = path.join(
-        __dirname,
-        "../..",
-        "_demo",
-        "worldClocks"
-      )
-
-      const worldClocksDir = path.join(masjidDir, "worldClocks")
-
-      fs.mkdirSync(worldClocksDir)
-
-      // copy demo world clocks to masjid world clocks directory
-      fs.readdirSync(demoWorldClocksDir).forEach((file) => {
-        fs.copyFileSync(
-          path.join(demoWorldClocksDir, file),
-          path.join(worldClocksDir, file)
-        )
-      })
+      createMasjidDirectories(masjid.id)
 
       return NextResponse.json(masjid, {
         status: 201,

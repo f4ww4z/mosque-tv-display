@@ -1,7 +1,10 @@
 "use client"
 
-import moment from "moment"
+import { SignageLang } from "lib/i18n/core"
+import signage from "lib/i18n/signage"
+import moment from "moment-timezone"
 import { useEffect, useRef, useState } from "react"
+import { timeToday } from "./time"
 
 const IqamahCountdown = ({
   theme,
@@ -10,6 +13,8 @@ const IqamahCountdown = ({
   prayerTime,
   prayerName,
   togglePrayerMode,
+  lang,
+  timezone,
 }: {
   theme: string
   timeUntilIqamah: number
@@ -17,6 +22,8 @@ const IqamahCountdown = ({
   prayerTime?: string // in "HH:mm" format
   prayerName?: string
   togglePrayerMode: (on: boolean) => void
+  lang: SignageLang
+  timezone: string
 }) => {
   const [secondsLeftUntilIqamah, setSecondsLeftUntilIqamah] =
     useState<number>(-1)
@@ -47,13 +54,13 @@ const IqamahCountdown = ({
 
     const interval = setInterval(() => {
       setSecondsLeftUntilIqamah(
-        moment(prayerTime, "HH:mm")
+        timeToday(prayerTime, timezone)
           .add(timeUntilIqamah, "minutes")
           .diff(moment(), "seconds")
       )
 
       setSecondsLeftUntilPrayerEnds(
-        moment(prayerTime, "HH:mm")
+        timeToday(prayerTime, timezone)
           .add(timeUntilIqamah, "minutes")
           .add(timeUntilPrayerEnds, "minutes")
           .diff(moment(), "seconds")
@@ -61,7 +68,7 @@ const IqamahCountdown = ({
     }, 1000)
 
     return () => clearInterval(interval)
-  }, [prayerTime])
+  }, [prayerTime, timezone])
 
   useEffect(() => {
     if (secondsLeftUntilIqamah === 0) {
@@ -105,7 +112,7 @@ const IqamahCountdown = ({
           <p
             className={`text-8xl font-black text-${theme}-lighter uppercase tracking-wide drop-shadow-lg`}
           >
-            IQAMAH {prayerName.toUpperCase()}
+            {signage[lang].iqamah(prayerName)}
           </p>
         </div>
 

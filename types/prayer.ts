@@ -1,3 +1,7 @@
+import { PrayerMethod } from "@prisma/client"
+
+export type PrayerLang = "ms" | "en" | "id"
+
 export interface PrayerTimeResponse {
   hijri: string
   hijriTomorrow?: string
@@ -34,4 +38,5 @@ export interface JAKIMPrayerTimesResponse {
   lang: string
   zone: string
   bearing: string
+  method?: PrayerMethod // set by /api/prayer/yearly
 }
