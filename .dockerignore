@@ -10,3 +10,7 @@ README.md
 .env.local
 .env.production.local
 .env.development.local
+.claude
+.db
+.files
+.env*

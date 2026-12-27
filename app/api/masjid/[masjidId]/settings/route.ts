@@ -31,8 +31,9 @@ const PATCHABLE_FIELDS: (keyof MasjidSettingsUpdateRequest)[] = [
 
 export async function GET(
   req: NextRequest,
-  { params }: { params: { masjidId: string } }
+  props: { params: Promise<{ masjidId: string }> }
 ) {
+  const params = await props.params
   return handleRequest(
     req,
     async () => {
@@ -98,8 +99,9 @@ export async function GET(
 
 export async function PUT(
   req: NextRequest,
-  { params }: { params: { masjidId: string } }
+  props: { params: Promise<{ masjidId: string }> }
 ) {
+  const params = await props.params
   return handleRequest(req, async () => {
     const data: MasjidSettingsUpdateRequest = await req.json()
 
@@ -133,8 +135,9 @@ export async function PUT(
 
 export async function PATCH(
   req: NextRequest,
-  { params }: { params: { masjidId: string } }
+  props: { params: Promise<{ masjidId: string }> }
 ) {
+  const params = await props.params
   return handleRequest(req, async () => {
     const data: Partial<MasjidSettingsUpdateRequest> = await req.json()
 

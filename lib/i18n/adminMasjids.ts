@@ -50,6 +50,9 @@ const ms = {
   adminEmail: "E-mel Pentadbir",
   adminPhone: "No. Telefon Pentadbir",
   adminPassword: "Kata Laluan",
+  suggestPassword: "Cadangkan kata laluan",
+  passwordHint:
+    "Sekurang-kurangnya 10 aksara. Catat dan serahkan kepada pentadbir sebelum menyimpan.",
 }
 
 const id: typeof ms = {
@@ -100,6 +103,9 @@ const id: typeof ms = {
   adminEmail: "Email Admin",
   adminPhone: "Nomor Telepon Admin",
   adminPassword: "Kata Sandi",
+  suggestPassword: "Sarankan kata sandi",
+  passwordHint:
+    "Minimal 10 karakter. Catat dan berikan kepada admin sebelum menyimpan.",
 }
 
 const adminMasjids = { ms, id }

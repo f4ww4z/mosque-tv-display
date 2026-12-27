@@ -1,5 +1,4 @@
 import { Role } from "@prisma/client"
-import { headers } from "next/headers"
 import { NextRequest, NextResponse } from "next/server"
 import { SessionUser } from "types/user"
 import { verifyAndDecodeJWTToken } from "./auth"
@@ -28,7 +27,7 @@ export async function handleRequest(
       return await callback({})
     }
 
-    const authorization = headers().get("Authorization")
+    const authorization = req.headers.get("Authorization")
 
     if (!authorization) {
       throw new Error("Sila log masuk untuk pergi ke laman ini.")
@@ -73,7 +72,7 @@ export async function handleRequest(
       error instanceof Error
         ? error.message
         : "Error yang tidak diketahui berlaku",
-      headers().get("X-UI-Lang") ?? "ms"
+      req.headers.get("X-UI-Lang") ?? "ms"
     )
     return NextResponse.json(
       { error: message },

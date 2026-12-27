@@ -2,11 +2,19 @@ import { PrismaClient } from "@prisma/client"
 import bcrypt from "bcrypt"
 import fs from "fs"
 import path from "path"
+import { isAcceptablePassword } from "./password"
 
 const prisma = new PrismaClient()
 
 async function main() {
-  const pwd = await bcrypt.hash("Admin123", 10)
+  const seedPassword = process.env.SEED_ADMIN_PASSWORD
+  if (!seedPassword || !isAcceptablePassword(seedPassword)) {
+    throw new Error(
+      "Set SEED_ADMIN_PASSWORD (at least 10 characters) before seeding."
+    )
+  }
+
+  const pwd = await bcrypt.hash(seedPassword, 10)
 
   const superadmin = await prisma.user.create({
     data: {
@@ -19,7 +27,7 @@ async function main() {
   })
 
   console.log(`Created superadmin:`)
-  console.log(superadmin)
+  console.log(superadmin.email)
 
   const cityData = [
     {

@@ -4,6 +4,7 @@ import {
   DEFAULT_NEWS_TEXTS,
   DEFAULT_WORLD_CLOCKS,
 } from "lib/masjidDefaults"
+import { isAcceptablePassword } from "lib/password"
 import prisma from "lib/prisma"
 import { handleRequest } from "lib/requests"
 import { NextRequest, NextResponse } from "next/server"
@@ -126,6 +127,10 @@ export async function POST(req: NextRequest) {
         throw new Error("Sila masukkan negara masjid.")
       }
 
+      if (data.admins?.length !== 2) {
+        throw new Error("Sila masukkan maklumat dua pentadbir.")
+      }
+
       for (let i = 1; i < data.admins.length + 1; i++) {
         const admin = data.admins[i - 1]
 
@@ -162,6 +167,12 @@ export async function POST(req: NextRequest) {
 
         if (!admin.password) {
           throw new Error(`Sila masukkan kata laluan pentadbir ${i}.`)
+        }
+
+        if (!isAcceptablePassword(admin.password)) {
+          throw new Error(
+            "Kata laluan terlalu mudah diteka. Gunakan sekurang-kurangnya 10 aksara."
+          )
         }
       }
 

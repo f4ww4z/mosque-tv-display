@@ -2,6 +2,7 @@ import fs from "fs"
 import prisma from "lib/prisma"
 import { handleRequest } from "lib/requests"
 import { randomFileName } from "lib/string"
+import { storagePath } from "lib/storage"
 import { NextRequest, NextResponse } from "next/server"
 import path from "path"
 import {
@@ -12,8 +13,9 @@ import {
 
 export async function GET(
   req: NextRequest,
-  { params }: { params: { masjidId: string } }
+  props: { params: Promise<{ masjidId: string }> }
 ) {
+  const params = await props.params
   return handleRequest(
     req,
     async () => {
@@ -41,8 +43,9 @@ export async function GET(
 
 export async function POST(
   req: NextRequest,
-  { params }: { params: { masjidId: string } }
+  props: { params: Promise<{ masjidId: string }> }
 ) {
+  const params = await props.params
   return handleRequest(req, async () => {
     const formData = await req.formData()
 
@@ -69,12 +72,7 @@ export async function POST(
 
     // Save file to disk
 
-    const carouselDir = path.join(
-      process.env.ROOT_FILES_PATH,
-      "masjid",
-      params.masjidId,
-      "carousels"
-    )
+    const carouselDir = storagePath("masjid", params.masjidId, "carousels")
 
     if (!fs.existsSync(carouselDir)) {
       fs.mkdirSync(carouselDir, { recursive: true })
@@ -124,8 +122,9 @@ export async function POST(
 
 export async function PATCH(
   req: NextRequest,
-  { params }: { params: { masjidId: string } }
+  props: { params: Promise<{ masjidId: string }> }
 ) {
+  const params = await props.params
   return handleRequest(req, async () => {
     const { itemSwapFromId, itemSwapToId }: CarouselSwapRequest =
       await req.json()
@@ -182,8 +181,9 @@ export async function PATCH(
 
 export async function DELETE(
   req: NextRequest,
-  { params }: { params: { masjidId: string } }
+  props: { params: Promise<{ masjidId: string }> }
 ) {
+  const params = await props.params
   return handleRequest(req, async () => {
     const { itemId }: CarouselItemDeleteRequest = await req.json()
 
@@ -199,11 +199,7 @@ export async function DELETE(
       },
     })
 
-    const masjidIdDir = path.join(
-      process.env.ROOT_FILES_PATH,
-      "masjid",
-      params.masjidId
-    )
+    const masjidIdDir = storagePath("masjid", params.masjidId)
 
     const filePath = path.join(masjidIdDir, "carousels", item.filename)
 

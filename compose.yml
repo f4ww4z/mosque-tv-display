@@ -3,7 +3,8 @@ services:
     container_name: "${DB_NAME}"
     image: postgres:14-alpine
     ports:
-      - "${DB_PORT}:5432"
+      # localhost only: Docker's published ports bypass the host firewall
+      - "127.0.0.1:${DB_PORT}:5432"
     expose:
       - "${DB_PORT}"
     environment:
@@ -21,8 +22,8 @@ services:
         reservations:
           cpus: "0.25"
           memory: 256M
-    # SECURITY: Restart policy with max attempts to prevent restart abuse
-    restart: on-failure:5
+    # on-failure would leave the TVs offline after a server reboot
+    restart: unless-stopped
     # SECURITY: Drop all capabilities except what's needed
     cap_drop:
       - ALL
@@ -56,12 +57,13 @@ services:
       context: .
       dockerfile: Dockerfile
     ports:
-      - "${PORT}:3000"
+      # localhost only: nginx is the public entry point
+      - "127.0.0.1:${PORT}:3000"
     environment:
       NODE_ENV: production
       JWT_SECRET: ${JWT_SECRET}
       ROOT_FILES_PATH: /app/storage
-      DATABASE_URL: "postgresql://${DB_NAME}:${DB_PASSWORD}@db:5432/${DB_NAME}?schema=public"
+      DATABASE_URL: "postgresql://${APP_DB_USER:?run scripts/create-app-db-user.sh}:${APP_DB_PASSWORD:?run scripts/create-app-db-user.sh}@db:5432/${DB_NAME}?schema=public"
       JAKIM_API_URL: ${JAKIM_API_URL}
       KHGT_API_URL: ${KHGT_API_URL:-https://api-khgt.muhammadiyah.or.id/api/sholat}
     depends_on:
@@ -83,8 +85,7 @@ services:
         reservations:
           cpus: "0.5"
           memory: 512M
-    # SECURITY: Restart policy with max attempts
-    restart: on-failure:5
+    restart: unless-stopped
     # SECURITY: Drop all capabilities - Next.js doesn't need special privileges
     cap_drop:
       - ALL
@@ -107,7 +108,7 @@ services:
           "--no-verbose",
           "--tries=1",
           "--spider",
-          "http://localhost:3000/api/health",
+          "http://127.0.0.1:3000/api/health",
         ]
       interval: 30s
       timeout: 10s

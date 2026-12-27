@@ -2,14 +2,16 @@ import fs from "fs"
 import prisma from "lib/prisma"
 import { handleRequest } from "lib/requests"
 import { randomFileName } from "lib/string"
+import { storagePath } from "lib/storage"
 import { NextRequest, NextResponse } from "next/server"
 import path from "path"
 import { MasjidWorldClocksResponse } from "types/masjid"
 
 export async function GET(
   req: NextRequest,
-  { params }: { params: { masjidId: string } }
+  props: { params: Promise<{ masjidId: string }> }
 ) {
+  const params = await props.params
   return handleRequest(
     req,
     async () => {
@@ -40,8 +42,9 @@ export async function GET(
 
 export async function PUT(
   req: NextRequest,
-  { params }: { params: { masjidId: string } }
+  props: { params: Promise<{ masjidId: string }> }
 ) {
+  const params = await props.params
   return handleRequest(req, async () => {
     const formData = await req.formData()
 
@@ -82,8 +85,7 @@ export async function PUT(
       },
     })
 
-    const worldClockBackgroundDir = path.join(
-      process.env.ROOT_FILES_PATH,
+    const worldClockBackgroundDir = storagePath(
       "masjid",
       params.masjidId,
       "worldClocks"

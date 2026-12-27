@@ -5,7 +5,10 @@ export const metadata = generateMetadata({
   title: "Paparan Digital",
 })
 
-export default function Page({ params }: { params: { masjidId: string } }) {
+export default async function Page(props: {
+  params: Promise<{ masjidId: string }>
+}) {
+  const params = await props.params
   return (
     <main>
       <Signage masjidId={params.masjidId} />

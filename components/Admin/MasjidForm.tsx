@@ -7,6 +7,7 @@ import fetchJson from "lib/fetchJson"
 import adminMasjids from "lib/i18n/adminMasjids"
 import { errorText } from "lib/i18n/errorText"
 import { useT } from "lib/i18n/useT"
+import { suggestPassword } from "lib/password"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { FormEvent, HTMLInputTypeAttribute, useEffect, useState } from "react"
@@ -331,12 +332,24 @@ const MasjidForm = ({ masjidId }: { masjidId?: string }) => {
                 <Field
                   id="adminPassword"
                   label={t.adminPassword}
-                  type="password"
                   required
-                  autoComplete="new-password"
+                  autoComplete="off"
                   value={admin.password}
                   onChange={(password) => setAdmin({ ...admin, password })}
                 />
+                <button
+                  type="button"
+                  className="self-start px-4 py-2 font-semibold transition bg-gray/20 hover:bg-gray/50 rounded-xl"
+                  onClick={() =>
+                    setAdmin({
+                      ...admin,
+                      password: suggestPassword(masjid.name),
+                    })
+                  }
+                >
+                  {t.suggestPassword}
+                </button>
+                <p className="text-sm">{t.passwordHint}</p>
               </>
             )}
           </>

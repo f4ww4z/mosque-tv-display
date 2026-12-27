@@ -7,6 +7,7 @@ import {
   DEFAULT_WORLD_CLOCKS,
 } from "lib/masjidDefaults"
 import { isValidEmail, validateMasjidDetails } from "lib/masjidValidation"
+import { isAcceptablePassword } from "lib/password"
 import prisma from "lib/prisma"
 import { handleRequest, HttpError } from "lib/requests"
 import { isValidPhoneNumber } from "libphonenumber-js"
@@ -44,6 +45,13 @@ async function validateAdmin(admin: AdminMasjidCreateRequest["admin"]) {
 
   if (!admin.password) {
     throw new HttpError("Sila masukkan kata laluan pentadbir.", 400)
+  }
+
+  if (!isAcceptablePassword(admin.password)) {
+    throw new HttpError(
+      "Kata laluan terlalu mudah diteka. Gunakan sekurang-kurangnya 10 aksara.",
+      400
+    )
   }
 
   if (await prisma.user.findUnique({ where: { email } })) {

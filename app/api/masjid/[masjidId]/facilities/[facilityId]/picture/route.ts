@@ -2,15 +2,23 @@ import fs from "fs"
 import prisma from "lib/prisma"
 import { handleRequest } from "lib/requests"
 import { randomFileName } from "lib/string"
+import { storagePath } from "lib/storage"
 import { NextRequest, NextResponse } from "next/server"
 import path from "path"
 import { DeleteFacilityPictureRequest } from "types/facility"
 
 export async function POST(
   req: NextRequest,
-  { params }: { params: { masjidId: string; facilityId: string } }
+  props: { params: Promise<{ masjidId: string; facilityId: string }> }
 ) {
+  const params = await props.params
   return handleRequest(req, async () => {
+    // the facility must belong to this masjid
+    await prisma.facility.findFirstOrThrow({
+      where: { id: params.facilityId, masjidId: params.masjidId },
+      select: { id: true },
+    })
+
     const formData = await req.formData()
 
     const file = formData.get("file") as unknown as File
@@ -35,8 +43,7 @@ export async function POST(
 
     // Save file to disk
 
-    const facilityDir = path.join(
-      process.env.ROOT_FILES_PATH,
+    const facilityDir = storagePath(
       "masjid",
       params.masjidId,
       "facilities",
@@ -60,6 +67,7 @@ export async function POST(
     await prisma.facility.update({
       where: {
         id: params.facilityId,
+        masjidId: params.masjidId,
       },
       data: {
         pictures: {
@@ -74,14 +82,16 @@ export async function POST(
 
 export async function DELETE(
   req: NextRequest,
-  { params }: { params: { masjidId: string; facilityId: string } }
+  props: { params: Promise<{ masjidId: string; facilityId: string }> }
 ) {
+  const params = await props.params
   return handleRequest(req, async () => {
     const { filename }: DeleteFacilityPictureRequest = await req.json()
 
-    const facilityPictures = await prisma.facility.findFirst({
+    const facilityPictures = await prisma.facility.findFirstOrThrow({
       where: {
         id: params.facilityId,
+        masjidId: params.masjidId,
       },
       select: {
         pictures: true,
@@ -95,8 +105,7 @@ export async function DELETE(
       throw new Error("Gambar fasiliti tidak dijumpai.")
     }
 
-    const eventDir = path.join(
-      process.env.ROOT_FILES_PATH,
+    const eventDir = storagePath(
       "masjid",
       params.masjidId,
       "facilities",
@@ -114,6 +123,7 @@ export async function DELETE(
     await prisma.facility.update({
       where: {
         id: params.facilityId,
+        masjidId: params.masjidId,
       },
       data: {
         pictures: {

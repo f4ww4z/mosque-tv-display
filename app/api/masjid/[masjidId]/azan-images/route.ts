@@ -8,6 +8,7 @@ import {
 import prisma from "lib/prisma"
 import { handleRequest } from "lib/requests"
 import { randomFileName } from "lib/string"
+import { storagePath } from "lib/storage"
 import { NextRequest, NextResponse } from "next/server"
 import path from "path"
 import { AzanImagesResponse, PrayerName } from "types/azan"
@@ -16,8 +17,9 @@ export const dynamic = "force-dynamic"
 
 export async function GET(
   req: NextRequest,
-  { params }: { params: { masjidId: string } }
+  props: { params: Promise<{ masjidId: string }> }
 ) {
+  const params = await props.params
   return handleRequest(
     req,
     async () => {
@@ -44,8 +46,9 @@ export async function GET(
 
 export async function POST(
   req: NextRequest,
-  { params }: { params: { masjidId: string } }
+  props: { params: Promise<{ masjidId: string }> }
 ) {
+  const params = await props.params
   return handleRequest(req, async () => {
     const formData = await req.formData()
 
@@ -75,12 +78,7 @@ export async function POST(
     const newFileName = `azan-${prayerName}-${randomFileName()}${ext}`
 
     // Save file to disk
-    const azanImagesDir = path.join(
-      process.env.ROOT_FILES_PATH,
-      "masjid",
-      params.masjidId,
-      "azan-images"
-    )
+    const azanImagesDir = storagePath("masjid", params.masjidId, "azan-images")
 
     if (!fs.existsSync(azanImagesDir)) {
       fs.mkdirSync(azanImagesDir, { recursive: true })
@@ -128,8 +126,9 @@ export async function POST(
 
 export async function DELETE(
   req: NextRequest,
-  { params }: { params: { masjidId: string } }
+  props: { params: Promise<{ masjidId: string }> }
 ) {
+  const params = await props.params
   return handleRequest(req, async () => {
     const { prayerName }: { prayerName: PrayerName } = await req.json()
 
@@ -146,8 +145,7 @@ export async function DELETE(
 
     const fileName = getAzanImageFilename(settings, prayerName)
     if (fileName) {
-      const azanImagesDir = path.join(
-        process.env.ROOT_FILES_PATH,
+      const azanImagesDir = storagePath(
         "masjid",
         params.masjidId,
         "azan-images"

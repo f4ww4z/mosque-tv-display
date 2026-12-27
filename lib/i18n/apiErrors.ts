@@ -29,6 +29,11 @@ const exact: Record<string, string> = {
   "Kata Laluan diperlukan.": "Kata Sandi wajib diisi.",
   "Pengguna tidak ditemukan.": "Pengguna tidak ditemukan.",
   "Kata laluan tidak sah.": "Kata sandi salah.",
+  "Emel atau kata laluan tidak sah.": "Email atau kata sandi salah.",
+  "Terlalu banyak percubaan. Sila cuba lagi sebentar lagi.":
+    "Terlalu banyak percobaan. Silakan coba lagi beberapa saat lagi.",
+  "Kata laluan terlalu mudah diteka. Gunakan sekurang-kurangnya 10 aksara.":
+    "Kata sandi terlalu mudah ditebak. Gunakan minimal 10 karakter.",
   "Error yang tidak diketahui berlaku": "Terjadi kesalahan yang tidak dikenal",
 
   // masjid profile and registration

@@ -1,9 +1,18 @@
 import bcrypt from "bcrypt"
+import { randomUUID } from "crypto"
 import { generateJWTToken } from "lib/auth"
+import {
+  assertLoginAllowed,
+  clearLoginFailures,
+  recordLoginFailure,
+} from "lib/loginRateLimit"
 import prisma from "lib/prisma"
-import { handleRequest } from "lib/requests"
+import { handleRequest, HttpError } from "lib/requests"
 import { NextRequest, NextResponse } from "next/server"
 import { EmailPasswordLoginRequest } from "types/user"
+
+// Compared against when the email is unknown, so timing doesn't reveal it
+const DUMMY_HASH = bcrypt.hashSync(randomUUID(), 10)
 
 export async function POST(req: NextRequest) {
   return handleRequest(
@@ -11,13 +20,17 @@ export async function POST(req: NextRequest) {
     async () => {
       const { email, password }: EmailPasswordLoginRequest = await req.json()
 
-      if (!email) {
+      if (!email || typeof email !== "string") {
         throw new Error("Emel diperlukan.")
       }
 
-      if (!password) {
+      if (!password || typeof password !== "string") {
         throw new Error("Kata Laluan diperlukan.")
       }
+
+      // set by nginx; the app port itself is only reachable from this server
+      const ip = req.headers.get("X-Real-IP") ?? "unknown"
+      assertLoginAllowed(ip, email)
 
       const user = await prisma.user.findUnique({
         where: {
@@ -33,15 +46,17 @@ export async function POST(req: NextRequest) {
         },
       })
 
-      if (!user) {
-        throw new Error("Pengguna tidak ditemukan.")
+      const passwordMatch = await bcrypt.compare(
+        password,
+        user?.password ?? DUMMY_HASH
+      )
+
+      if (!user || !passwordMatch) {
+        recordLoginFailure(ip, email)
+        throw new HttpError("Emel atau kata laluan tidak sah.", 401)
       }
 
-      const passwordMatch = await bcrypt.compare(password, user.password)
-
-      if (!passwordMatch) {
-        throw new Error("Kata laluan tidak sah.")
-      }
+      clearLoginFailures(ip, email)
 
       const token = generateJWTToken({
         id: user.id,
