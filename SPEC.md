@@ -108,3 +108,12 @@ Base `https://api.myquran.com/v3`, overridable with env `MYQURAN_API_URL`. GET, 
 ### Acceptance
 - Jakarta 2027-01-02: imsak 04:10, subuh 04:20, terbit 05:39, dzuhur 12:00, ashar 15:26, maghrib 18:14, isya 19:29, 24 Rajab 1448.
 - The Hijri calculation matches the official holidays from July 2022 to December 2027.
+
+### Choosing the source
+- Sources by country, in one shared map (`lib/prayerMethods.ts`, client-safe): Malaysia => JAKIM; Indonesia => KEMENAG ("Kementerian Agama RI"), MUHAMMADIYAH ("Muhammadiyah").
+- `/masjid/[id]/settings` has the source (radio buttons, only those of the masjid's country) and, below it, the location within that source. This replaces the location field on the profile page.
+- The superadmin masjid form has country, then source, then location. Only it can change a masjid's country.
+- Each source needs its own kind of location, so switching source clears the location until one is picked. Switching back restores the earlier pick. Saving without a location is an error.
+- Settings GET adds `country` and `location`. Settings PUT accepts an optional `location`, saved together with the settings in one transaction; one from another country is 400. Without `location` nothing about the source changes (old clients).
+- Profile PUT without `location` and `city` keeps the current location; with one it works as before (old clients), except that another country is 400.
+- `GET /api/locations` takes an optional `source`, which searches only that source. An unknown source is 400. `source=KEMENAG` also answers a q under 3 characters; an empty one lists every kabupaten/kota. Without `source` it works as before.

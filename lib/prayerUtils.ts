@@ -21,12 +21,6 @@ const METHOD_NAMES: Record<PrayerMethod, string> = {
   KEMENAG: "Kementerian Agama RI (Kemenag)",
 }
 
-export const METHOD_SHORT_NAMES: Record<PrayerMethod, string> = {
-  JAKIM: "JAKIM",
-  MUHAMMADIYAH: "Muhammadiyah",
-  KEMENAG: "Kemenag",
-}
-
 /**
  * Formats a raw hijri string "YYYY-MM-DD" into display format "DD MonthName YYYYH"
  */

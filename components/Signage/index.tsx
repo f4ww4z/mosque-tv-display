@@ -15,10 +15,8 @@ import {
   saveYearlyDataToStorage,
   saveZoomOverride,
 } from "lib/localStorage"
-import {
-  getPrayerTimeFromYearlyData,
-  METHOD_SHORT_NAMES,
-} from "lib/prayerUtils"
+import { METHOD_SHORT_NAMES } from "lib/prayerMethods"
+import { getPrayerTimeFromYearlyData } from "lib/prayerUtils"
 import { toSentenceCase } from "lib/string"
 import moment from "moment-timezone"
 import { useEffect, useMemo, useRef, useState } from "react"

@@ -100,6 +100,7 @@ export interface MasjidSettingsUpdateRequest {
   worldClocks?: MasjidWorldClocksResponse[]
   worldClockBackground?: string
   logoFilename?: string
+  location?: LocationValue | null // only sent when saving
 }
 
 export interface MasjidSettingsResponse {
@@ -107,6 +108,8 @@ export interface MasjidSettingsResponse {
   name: string
   city: string
   countryCode: string
+  country: string
+  location: LocationValue | null
   timezone: string
   prayerMethod: PrayerMethod
   locationKey: string

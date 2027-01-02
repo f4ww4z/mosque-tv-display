@@ -6,6 +6,7 @@ import type { PrayerMethod } from "@prisma/client"
 import { LocationValue } from "types/masjid"
 import { getKemenagCity } from "./kemenagApi"
 import { getKhgtTimezone } from "./khgtApi"
+import { getMethodCountry } from "./prayerMethods"
 import prisma from "./prisma"
 import { HttpError } from "./requests"
 import { DEFAULT_TIMEZONE } from "./timezone"
@@ -83,6 +84,17 @@ export function toLocationKey(masjid: MasjidLocation): string {
       return `KEMENAG:${masjid.kemenagCityId}`
     default:
       return `JAKIM:${masjid.city?.zone.code}`
+  }
+}
+
+/** Only the superadmin form may move a masjid to another country */
+export function assertSameCountry(
+  location: LocationValue | null,
+  currentMethod: PrayerMethod
+) {
+  const country = location && getMethodCountry(location.method)
+  if (country && country !== getMethodCountry(currentMethod)) {
+    throw new HttpError("Kawasan tidak sah.", 400)
   }
 }
 

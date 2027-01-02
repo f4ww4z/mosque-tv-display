@@ -3,9 +3,9 @@
 import { ZoomAndFade } from "components/Animations"
 import Asterisk from "components/Asterisk"
 import LoadingIndicator from "components/LoadingIndicator"
-import LocationSelect from "components/LocationSelect"
 import fetchJson from "lib/fetchJson"
 import { errorText, useT } from "lib/i18n"
+import { getMethodCountry } from "lib/prayerMethods"
 import { toSentenceCase } from "lib/string"
 import { FormEvent, useEffect, useState } from "react"
 import PhoneInput, { isValidPhoneNumber } from "react-phone-number-input"
@@ -52,10 +52,6 @@ const MasjidProfile = ({ id }: { id: string }) => {
         throw new Error(t.profile.invalidPhone)
       }
 
-      if (!profile?.location) {
-        throw new Error(t.profile.locationRequired)
-      }
-
       const body: MasjidProfileUpdateRequest = {
         type: profile.type,
         name: profile.name,
@@ -64,7 +60,6 @@ const MasjidProfile = ({ id }: { id: string }) => {
         phone: profile.phone ?? "",
         address: profile.address,
         postalCode: profile.postalCode,
-        location: profile.location,
       }
 
       await fetchJson(`/api/masjid/${id}/profile`, {
@@ -260,7 +255,8 @@ const MasjidProfile = ({ id }: { id: string }) => {
                 <PhoneInput
                   id="phone"
                   defaultCountry={
-                    profile?.location && profile.location.method !== "JAKIM"
+                    getMethodCountry(loadedProfile?.prayerMethod) ===
+                    "Indonesia"
                       ? "ID"
                       : "MY"
                   }
@@ -296,27 +292,6 @@ const MasjidProfile = ({ id }: { id: string }) => {
                     setProfile({
                       ...profile,
                       address: e.target.value,
-                    })
-                  }
-                />
-              </div>
-
-              <div className="flex flex-col w-full max-w-md gap-1">
-                <label
-                  htmlFor="location"
-                  className="text-lg font-semibold"
-                >
-                  {t.profile.location}&nbsp;
-                  <Asterisk />
-                </label>
-
-                <LocationSelect
-                  inputId="location"
-                  value={profile?.location ?? null}
-                  onChange={(location) =>
-                    setProfile({
-                      ...profile,
-                      location,
                     })
                   }
                 />

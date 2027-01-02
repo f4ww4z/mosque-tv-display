@@ -1,9 +1,18 @@
-import { locationSelect, resolveLocation, toLocationValue } from "lib/location"
+import {
+  assertSameCountry,
+  locationSelect,
+  resolveLocation,
+  toLocationValue,
+} from "lib/location"
 import { validateMasjidDetails } from "lib/masjidValidation"
 import prisma from "lib/prisma"
 import { handleRequest, HttpError } from "lib/requests"
 import { NextRequest, NextResponse } from "next/server"
-import { MasjidProfileResponse, MasjidProfileUpdateRequest } from "types/masjid"
+import {
+  LocationValue,
+  MasjidProfileResponse,
+  MasjidProfileUpdateRequest,
+} from "types/masjid"
 
 export const dynamic = "force-dynamic"
 export const revalidate = 0
@@ -112,13 +121,17 @@ export async function PUT(
       throw new HttpError("Masjid tidak ditemukan", 404)
     }
 
-    // old clients only send city.id
-    const location = await resolveLocation(
+    // old clients only send city.id; with neither, the location is kept
+    const requested: LocationValue | null | undefined =
       data.location === undefined && data.city?.id
         ? { method: "JAKIM", cityId: data.city.id, label: data.city.name }
-        : data.location,
-      current
-    )
+        : data.location
+
+    let location: Awaited<ReturnType<typeof resolveLocation>> | undefined
+    if (requested !== undefined) {
+      assertSameCountry(requested, current.prayerMethod)
+      location = await resolveLocation(requested, current)
+    }
 
     await prisma.masjid.update({
       where: {

@@ -1,8 +1,9 @@
 import { searchKemenagCities } from "lib/kemenagApi"
 import { searchKhgtPlaces } from "lib/khgtApi"
 import { formatCityLabel } from "lib/location"
+import { METHOD_SHORT_NAMES } from "lib/prayerMethods"
 import prisma from "lib/prisma"
-import { handleRequest } from "lib/requests"
+import { handleRequest, HttpError } from "lib/requests"
 import { NextRequest, NextResponse } from "next/server"
 import { LocationOption, LocationsResponse } from "types/masjid"
 
@@ -83,22 +84,29 @@ export async function GET(req: NextRequest) {
   return handleRequest(req, async () => {
     const q = (req.nextUrl.searchParams.get("q") ?? "").trim().slice(0, 100)
 
+    const source = req.nextUrl.searchParams.get("source")
+    if (source !== null && !Object.keys(METHOD_SHORT_NAMES).includes(source)) {
+      throw new HttpError("Sumber waktu solat tidak sah.", 400)
+    }
+    const wanted = (method: string) => source === null || source === method
+
     let khgtUnavailable = false
     let kemenagUnavailable = false
     const [malaysia, kemenag, muhammadiyah] = await Promise.all([
-      searchCities(q),
-      q.length < 3
-        ? []
-        : searchKemenag(q).catch(() => {
+      wanted("JAKIM") ? searchCities(q) : [],
+      // on its own, Kemenag's list is short enough to show before a search
+      wanted("KEMENAG") && (source !== null || q.length >= 3)
+        ? searchKemenag(q).catch(() => {
             kemenagUnavailable = true
             return [] as LocationOption[]
-          }),
-      q.length < 3
-        ? []
-        : searchMuhammadiyah(q).catch(() => {
+          })
+        : [],
+      wanted("MUHAMMADIYAH") && q.length >= 3
+        ? searchMuhammadiyah(q).catch(() => {
             khgtUnavailable = true
             return [] as LocationOption[]
-          }),
+          })
+        : [],
     ])
 
     const res: LocationsResponse = {

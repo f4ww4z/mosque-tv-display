@@ -1,6 +1,13 @@
-import { locationSelect, toLocationKey } from "lib/location"
+import {
+  assertSameCountry,
+  locationSelect,
+  resolveLocation,
+  toLocationKey,
+  toLocationValue,
+} from "lib/location"
+import { getMethodCountry } from "lib/prayerMethods"
 import prisma from "lib/prisma"
-import { handleRequest } from "lib/requests"
+import { handleRequest, HttpError } from "lib/requests"
 import { NextRequest, NextResponse } from "next/server"
 import {
   MasjidSettingsResponse,
@@ -85,6 +92,8 @@ export async function GET(
         name: masjid.name,
         city: masjid.city?.name ?? masjid.locationName,
         countryCode: masjid.country === "Malaysia" ? "MY" : "ID", // 'MY' or 'ID'
+        country: getMethodCountry(masjid.prayerMethod),
+        location: toLocationValue(masjid),
         timezone: masjid.timezone,
         prayerMethod: masjid.prayerMethod,
         locationKey: toLocationKey(masjid),
@@ -105,27 +114,56 @@ export async function PUT(
   return handleRequest(req, async () => {
     const data: MasjidSettingsUpdateRequest = await req.json()
 
-    await prisma.masjidSettings.update({
+    const current = await prisma.masjid.findUnique({
+      where: { id: params.masjidId },
+      select: {
+        prayerMethod: true,
+        latitude: true,
+        longitude: true,
+        kemenagCityId: true,
+        locationName: true,
+        timezone: true,
+      },
+    })
+
+    if (!current) {
+      throw new HttpError("Masjid tidak ditemukan", 404)
+    }
+
+    // old clients send no location
+    let location: Awaited<ReturnType<typeof resolveLocation>> | undefined
+    if (data.location !== undefined) {
+      assertSameCountry(data.location, current.prayerMethod)
+      location = await resolveLocation(data.location, current)
+    }
+
+    // one nested write, so both are saved or neither
+    await prisma.masjid.update({
       where: {
-        masjidId: params.masjidId,
+        id: params.masjidId,
       },
       data: {
-        language: data.language,
-        clockHourFormat: data.clockHourFormat,
-        timeUntilIqamah: data.timeUntilIqamah,
-        timeUntilIqamahFajr: data.timeUntilIqamahFajr,
-        timeUntilIqamahDhuhr: data.timeUntilIqamahDhuhr,
-        timeUntilIqamahAsr: data.timeUntilIqamahAsr,
-        timeUntilIqamahMaghrib: data.timeUntilIqamahMaghrib,
-        timeUntilIqamahIsha: data.timeUntilIqamahIsha,
-        notifyPrayerTimeSound: data.notifyPrayerTimeSound,
-        timeUntilPrayerEnds: data.timeUntilPrayerEnds,
-        timeBetweenSlideshows: data.timeBetweenSlideshows,
-        minutesBeforeAzanCountdown: data.minutesBeforeAzanCountdown,
-        azanAnnouncementDuration: data.azanAnnouncementDuration,
-        newsTexts: data.newsTexts,
-        theme: data.theme,
-        zoomLevel: data.zoomLevel,
+        ...location,
+        settings: {
+          update: {
+            language: data.language,
+            clockHourFormat: data.clockHourFormat,
+            timeUntilIqamah: data.timeUntilIqamah,
+            timeUntilIqamahFajr: data.timeUntilIqamahFajr,
+            timeUntilIqamahDhuhr: data.timeUntilIqamahDhuhr,
+            timeUntilIqamahAsr: data.timeUntilIqamahAsr,
+            timeUntilIqamahMaghrib: data.timeUntilIqamahMaghrib,
+            timeUntilIqamahIsha: data.timeUntilIqamahIsha,
+            notifyPrayerTimeSound: data.notifyPrayerTimeSound,
+            timeUntilPrayerEnds: data.timeUntilPrayerEnds,
+            timeBetweenSlideshows: data.timeBetweenSlideshows,
+            minutesBeforeAzanCountdown: data.minutesBeforeAzanCountdown,
+            azanAnnouncementDuration: data.azanAnnouncementDuration,
+            newsTexts: data.newsTexts,
+            theme: data.theme,
+            zoomLevel: data.zoomLevel,
+          },
+        },
       },
     })
 

@@ -4,8 +4,17 @@
 
 const ms = {
   location: {
-    placeholder: "Cari bandar, negeri, zon atau kecamatan...",
-    hint: "Untuk Indonesia, taip nama penuh. Carian Kemenag mengikut kabupaten/kota, manakala Muhammadiyah juga mengikut kecamatan.",
+    placeholder: {
+      JAKIM: "Cari bandar, negeri atau zon...",
+      KEMENAG: "Cari kabupaten/kota...",
+      MUHAMMADIYAH: "Cari kecamatan atau kabupaten...",
+    },
+    hint: {
+      JAKIM: "Cari mengikut bandar, negeri atau kod zon JAKIM.",
+      KEMENAG: "Jadual Kementerian Agama adalah mengikut kabupaten/kota.",
+      MUHAMMADIYAH:
+        "Taip nama penuh kecamatan atau kabupaten (sekurang-kurangnya 3 aksara).",
+    },
     loading: "Mencari...",
     noResults: "Tiada lokasi ditemui.",
     loadError: "Error berlaku semasa mencari lokasi.",
@@ -45,7 +54,7 @@ const ms = {
   email: "E-mel",
   phone: "No. Telefon",
   address: "Alamat",
-  locationLabel: "Kawasan",
+  country: "Negara",
   postalCode: "Poskod",
   addAdmin: "Cipta akaun pentadbir",
   adminName: "Nama Penuh Pentadbir",
@@ -66,8 +75,17 @@ const ms = {
 
 const id: typeof ms = {
   location: {
-    placeholder: "Cari kota, provinsi, zona, atau kecamatan...",
-    hint: "Untuk Indonesia, ketik nama lengkapnya. Lokasi Kemenag dicari berdasarkan kabupaten/kota, sedangkan Muhammadiyah juga bisa berdasarkan kecamatan.",
+    placeholder: {
+      JAKIM: "Cari kota, negara bagian, atau zona...",
+      KEMENAG: "Cari kabupaten/kota...",
+      MUHAMMADIYAH: "Cari kecamatan atau kabupaten...",
+    },
+    hint: {
+      JAKIM: "Cari berdasarkan kota, negara bagian, atau kode zona JAKIM.",
+      KEMENAG: "Jadwal Kementerian Agama tersedia per kabupaten/kota.",
+      MUHAMMADIYAH:
+        "Ketik nama lengkap kecamatan atau kabupaten (minimal 3 karakter).",
+    },
     loading: "Mencari...",
     noResults: "Lokasi tidak ditemukan.",
     loadError: "Terjadi kesalahan saat mencari lokasi.",
@@ -107,7 +125,7 @@ const id: typeof ms = {
   email: "Email",
   phone: "Nomor Telepon",
   address: "Alamat",
-  locationLabel: "Lokasi",
+  country: "Negara",
   postalCode: "Kode Pos",
   addAdmin: "Buat akun admin",
   adminName: "Nama Lengkap Admin",
