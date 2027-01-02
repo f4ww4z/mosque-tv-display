@@ -619,6 +619,15 @@ const Signage = ({ masjidId }: { masjidId?: string }) => {
     <div
       className={`relative flex flex-col justify-start w-full h-screen bg-${settings.settings.theme}-darker overflow-hidden`}
     >
+      {/* Prayer cover — outside the zoom container, or zoom would shrink it.
+          Kept first so the other z-50 overlays still paint above it. */}
+      {doNotDisturb && (
+        <DoNotDisturbScreen
+          lang={lang}
+          timezone={timezone}
+        />
+      )}
+
       {/* Source down overlay — shown when prayer data is unavailable and API is unreachable */}
       {sourceDown && !prayerTime && (
         <div className="absolute inset-0 z-50 flex flex-col items-center justify-center bg-red-900/95 text-white p-8">
@@ -651,7 +660,10 @@ const Signage = ({ masjidId }: { masjidId?: string }) => {
         />
       )}
 
+      {/* shrink-0: below zoom 1 this is taller than its flex parent, and shrinking
+          it would lift the news banner off the bottom of the screen */}
       <div
+        className="shrink-0"
         style={{
           transform: `scale(${zoomLevel})`,
           transformOrigin: "top left",
@@ -659,13 +671,6 @@ const Signage = ({ masjidId }: { masjidId?: string }) => {
           height: `${100 / zoomLevel}%`,
         }}
       >
-        {doNotDisturb && (
-          <DoNotDisturbScreen
-            lang={lang}
-            timezone={timezone}
-          />
-        )}
-
         <Profile
           theme={settings.settings.theme}
           data={profile}
@@ -700,7 +705,8 @@ const Signage = ({ masjidId }: { masjidId?: string }) => {
             </div>
           </div>
 
-          <div className="w-[83vw] h-full relative">
+          {/* grow: 83vw alone leaves a gap on the right at lower zoom levels */}
+          <div className="w-[83vw] grow h-full relative">
             {/* Show countdown if within X minutes before next prayer */}
             {!showAzanAnnouncement && prayerTime && (
               <AzanCountdown
