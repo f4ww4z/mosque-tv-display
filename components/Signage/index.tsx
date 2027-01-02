@@ -15,7 +15,10 @@ import {
   saveYearlyDataToStorage,
   saveZoomOverride,
 } from "lib/localStorage"
-import { getPrayerTimeFromYearlyData } from "lib/prayerUtils"
+import {
+  getPrayerTimeFromYearlyData,
+  METHOD_SHORT_NAMES,
+} from "lib/prayerUtils"
 import { toSentenceCase } from "lib/string"
 import moment from "moment-timezone"
 import { useEffect, useMemo, useRef, useState } from "react"
@@ -105,7 +108,7 @@ const Signage = ({ masjidId }: { masjidId?: string }) => {
   const prayerMethod = settings?.prayerMethod || "JAKIM"
   const locationKey = settings ? getLocationKey(settings) : ""
   const serverZoom = settings?.settings?.zoomLevel ?? 0.85
-  const sourceName = prayerMethod === "JAKIM" ? "JAKIM" : "Muhammadiyah"
+  const sourceName = METHOD_SHORT_NAMES[prayerMethod]
 
   // The location of the latest settings, to drop late responses for old ones
   const locationKeyRef = useRef<string>("")

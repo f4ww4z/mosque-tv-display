@@ -154,7 +154,8 @@ const MasjidForm = ({ masjidId }: { masjidId?: string }) => {
     return <LoadingIndicator />
   }
 
-  const phoneCountry = masjid.location?.method === "MUHAMMADIYAH" ? "ID" : "MY"
+  const phoneCountry =
+    masjid.location && masjid.location.method !== "JAKIM" ? "ID" : "MY"
 
   return (
     <div className="flex flex-col w-full lg:max-w-xl">

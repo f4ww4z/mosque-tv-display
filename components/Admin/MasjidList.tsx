@@ -9,6 +9,7 @@ import fetchJson from "lib/fetchJson"
 import adminMasjids from "lib/i18n/adminMasjids"
 import { errorText } from "lib/i18n/errorText"
 import { useT } from "lib/i18n/useT"
+import { METHOD_SHORT_NAMES } from "lib/prayerUtils"
 import Link from "next/link"
 import { FormEvent, useEffect, useState } from "react"
 import { toast } from "react-toastify"
@@ -124,8 +125,7 @@ const MasjidList = () => {
                   <p className="text-2xl font-semibold">{masjid.name}</p>
                   <p className="text-gray-lighter">
                     {t.types[masjid.type]} &middot; {masjid.locationLabel}{" "}
-                    &middot;{" "}
-                    {masjid.prayerMethod === "JAKIM" ? "JAKIM" : "Muhammadiyah"}
+                    &middot; {METHOD_SHORT_NAMES[masjid.prayerMethod]}
                   </p>
                   <div className="text-sm text-gray-lighter">
                     <p>

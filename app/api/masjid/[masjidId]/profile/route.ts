@@ -102,6 +102,8 @@ export async function PUT(
         prayerMethod: true,
         latitude: true,
         longitude: true,
+        kemenagCityId: true,
+        locationName: true,
         timezone: true,
       },
     })

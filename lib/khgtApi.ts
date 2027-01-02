@@ -1,15 +1,21 @@
 /**
  * Client for the Muhammadiyah KHGT prayer time API (server side only).
  */
-import * as path from "path"
-import { JAKIMPrayerTimeResponse, JAKIMPrayerTimesResponse } from "types/prayer"
-import { readJsonCache, writeJsonCache } from "./jsonFileCache"
+import { JAKIMPrayerTimesResponse } from "types/prayer"
+import {
+  getCachedYear,
+  IndonesianTimes,
+  mapLimited,
+  monthDates,
+  sourceDown,
+  toPrayerEntry,
+  toYearlyResponse,
+} from "./prayerYearData"
 import { HttpError } from "./requests"
 import { HIJRI_MONTHS_ID } from "./string"
 
 const DEFAULT_KHGT_API_URL = "https://api-khgt.muhammadiyah.or.id/api/sholat"
 const REQUEST_TIMEOUT_MS = 10_000
-const MAX_CONCURRENT_REQUESTS = 3
 const SEARCH_CACHE_TTL_MS = 60 * 60 * 1000
 const SEARCH_CACHE_MAX_ENTRIES = 200
 
@@ -25,17 +31,9 @@ export interface KhgtPlace {
   longitude: number
 }
 
-interface KhgtScheduleRow {
+interface KhgtScheduleRow extends IndonesianTimes {
   date: string // YYYY-MM-DD
   hijri: string // "24 Syaban 1448 H"
-  imsak: string
-  subuh: string
-  terbit: string
-  dhuha: string
-  dzuhur: string
-  ashar: string
-  maghrib: string
-  isya: string
 }
 
 interface KhgtSchedule {
@@ -44,12 +42,6 @@ interface KhgtSchedule {
 }
 
 const searchCache = new Map<string, { at: number; places: KhgtPlace[] }>()
-const pendingYears = new Map<string, Promise<JAKIMPrayerTimesResponse>>()
-
-function sourceDown(error: unknown): HttpError {
-  console.error(error)
-  return new HttpError("PRAYER_SOURCE_DOWN", 503)
-}
 
 async function khgtPost<T>(endpoint: string, body: object): Promise<T> {
   const baseUrl = process.env.KHGT_API_URL || DEFAULT_KHGT_API_URL
@@ -145,35 +137,6 @@ function toHijriIso(hijri: string): string {
   return `${match[3]}-${String(month).padStart(2, "0")}-${match[1].padStart(2, "0")}`
 }
 
-function toTime(value: string): string {
-  if (!/^\d{2}:\d{2}$/.test(value ?? "")) {
-    throw new Error(`Invalid KHGT time: ${value}`)
-  }
-  return `${value}:00`
-}
-
-function toPrayerEntry(row: KhgtScheduleRow): JAKIMPrayerTimeResponse {
-  const date = new Date(`${row.date}T00:00:00Z`)
-  const part = (options: Intl.DateTimeFormatOptions) =>
-    new Intl.DateTimeFormat("en-US", { timeZone: "UTC", ...options }).format(
-      date
-    )
-
-  return {
-    date: `${row.date.slice(8, 10)}-${part({ month: "short" })}-${row.date.slice(0, 4)}`,
-    day: part({ weekday: "long" }),
-    hijri: toHijriIso(row.hijri),
-    imsak: toTime(row.imsak),
-    fajr: toTime(row.subuh),
-    syuruk: toTime(row.terbit),
-    dhuha: toTime(row.dhuha),
-    dhuhr: toTime(row.dzuhur),
-    asr: toTime(row.ashar),
-    maghrib: toTime(row.maghrib),
-    isha: toTime(row.isya),
-  }
-}
-
 /**
  * Fetches one month (or one day) and checks that exactly the expected dates
  * came back: an unknown mode silently returns a single day.
@@ -191,14 +154,7 @@ async function fetchRows(
     mode,
   })
 
-  const [year, month] = date.split("-").map(Number)
-  const expected =
-    mode === "daily"
-      ? [date]
-      : Array.from(
-          { length: new Date(Date.UTC(year, month, 0)).getUTCDate() },
-          (_, i) => `${date.slice(0, 8)}${String(i + 1).padStart(2, "0")}`
-        )
+  const expected = mode === "daily" ? [date] : monthDates(date.slice(0, 7))
 
   const rows = data.schedules ?? []
   if (
@@ -222,31 +178,16 @@ async function fetchYear(
   // so that "tomorrow" on 31 December is exact
   requests.push([`${year + 1}-01-01`, "daily"])
 
-  const results: KhgtScheduleRow[][] = []
-  let next = 0
-  let failed = false
-  const worker = async () => {
-    while (!failed && next < requests.length) {
-      const i = next++
-      try {
-        results[i] = await fetchRows(lat, lng, ...requests[i])
-      } catch (error) {
-        failed = true // stop the other workers from sending more requests
-        throw error
-      }
-    }
-  }
-  await Promise.all(Array.from({ length: MAX_CONCURRENT_REQUESTS }, worker))
+  const results = await mapLimited(requests, (request) =>
+    fetchRows(lat, lng, ...request)
+  )
 
-  return {
-    prayerTime: results.flat().map(toPrayerEntry),
-    status: "OK!",
-    serverTime: new Date().toISOString(),
-    periodType: "year",
-    lang: "id",
-    zone: `${lat},${lng}`,
-    bearing: "",
-  }
+  return toYearlyResponse(
+    results
+      .flat()
+      .map((row) => toPrayerEntry(row.date, toHijriIso(row.hijri), row)),
+    `${lat},${lng}`
+  )
 }
 
 /**
@@ -258,27 +199,7 @@ export async function getYearlyKhgtData(
   lng: number,
   year: number
 ): Promise<JAKIMPrayerTimesResponse> {
-  const cacheFilePath = path.join(
-    process.env.ROOT_FILES_PATH,
-    `prayer_times_khgt_${year}_${lat}_${lng}.json`
+  return getCachedYear(`prayer_times_khgt_${year}_${lat}_${lng}.json`, () =>
+    fetchYear(lat, lng, year)
   )
-
-  const cached = readJsonCache<JAKIMPrayerTimesResponse>(cacheFilePath)
-  if (cached) return cached
-
-  let pending = pendingYears.get(cacheFilePath)
-  if (!pending) {
-    pending = fetchYear(lat, lng, year)
-      .then((data) => {
-        writeJsonCache(cacheFilePath, data)
-        return data
-      })
-      .catch((error) => {
-        throw sourceDown(error)
-      })
-      .finally(() => pendingYears.delete(cacheFilePath))
-    pendingYears.set(cacheFilePath, pending)
-  }
-
-  return pending
 }

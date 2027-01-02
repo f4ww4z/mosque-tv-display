@@ -8,6 +8,7 @@ export type LocationValue =
       latitude: number
       longitude: number
     }
+  | { method: "KEMENAG"; label: string; kemenagCityId: string }
 
 export interface LocationOption {
   value: string
@@ -23,6 +24,7 @@ export interface LocationGroup {
 export interface LocationsResponse {
   groups: LocationGroup[]
   khgtUnavailable: boolean
+  kemenagUnavailable: boolean
 }
 
 export interface BriefMasjidResponse {

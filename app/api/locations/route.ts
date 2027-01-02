@@ -1,3 +1,4 @@
+import { searchKemenagCities } from "lib/kemenagApi"
 import { searchKhgtPlaces } from "lib/khgtApi"
 import { formatCityLabel } from "lib/location"
 import prisma from "lib/prisma"
@@ -43,7 +44,17 @@ async function searchCities(q: string): Promise<LocationOption[]> {
   })
 }
 
-async function searchIndonesia(q: string): Promise<LocationOption[]> {
+async function searchKemenag(q: string): Promise<LocationOption[]> {
+  const cities = await searchKemenagCities(q)
+
+  return cities.map(({ id, label }) => ({
+    value: `kemenag:${id}`,
+    label,
+    location: { method: "KEMENAG", label, kemenagCityId: id },
+  }))
+}
+
+async function searchMuhammadiyah(q: string): Promise<LocationOption[]> {
   const places = await searchKhgtPlaces(q)
   const seen = new Set<string>()
 
@@ -73,11 +84,18 @@ export async function GET(req: NextRequest) {
     const q = (req.nextUrl.searchParams.get("q") ?? "").trim().slice(0, 100)
 
     let khgtUnavailable = false
-    const [malaysia, indonesia] = await Promise.all([
+    let kemenagUnavailable = false
+    const [malaysia, kemenag, muhammadiyah] = await Promise.all([
       searchCities(q),
       q.length < 3
         ? []
-        : searchIndonesia(q).catch(() => {
+        : searchKemenag(q).catch(() => {
+            kemenagUnavailable = true
+            return [] as LocationOption[]
+          }),
+      q.length < 3
+        ? []
+        : searchMuhammadiyah(q).catch(() => {
             khgtUnavailable = true
             return [] as LocationOption[]
           }),
@@ -86,9 +104,11 @@ export async function GET(req: NextRequest) {
     const res: LocationsResponse = {
       groups: [
         { label: "Malaysia (JAKIM)", options: malaysia },
-        { label: "Indonesia (Muhammadiyah)", options: indonesia },
+        { label: "Indonesia (Kemenag)", options: kemenag },
+        { label: "Indonesia (Muhammadiyah)", options: muhammadiyah },
       ].filter((group) => group.options.length > 0),
       khgtUnavailable,
+      kemenagUnavailable,
     }
 
     return NextResponse.json(res)

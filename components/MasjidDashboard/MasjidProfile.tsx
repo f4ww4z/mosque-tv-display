@@ -260,7 +260,9 @@ const MasjidProfile = ({ id }: { id: string }) => {
                 <PhoneInput
                   id="phone"
                   defaultCountry={
-                    profile?.location?.method === "MUHAMMADIYAH" ? "ID" : "MY"
+                    profile?.location && profile.location.method !== "JAKIM"
+                      ? "ID"
+                      : "MY"
                   }
                   international
                   countryCallingCodeEditable={false}

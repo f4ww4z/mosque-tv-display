@@ -5,12 +5,14 @@
 const ms = {
   location: {
     placeholder: "Cari bandar, negeri, zon atau kecamatan...",
-    hint: "Untuk Indonesia, taip nama penuh kecamatan atau kabupaten.",
+    hint: "Untuk Indonesia, taip nama penuh. Carian Kemenag mengikut kabupaten/kota, manakala Muhammadiyah juga mengikut kecamatan.",
     loading: "Mencari...",
     noResults: "Tiada lokasi ditemui.",
     loadError: "Error berlaku semasa mencari lokasi.",
     khgtUnavailable:
-      "Carian lokasi Indonesia tidak tersedia buat masa ini. Sila cuba lagi.",
+      "Carian lokasi Muhammadiyah tidak tersedia buat masa ini. Sila cuba lagi.",
+    kemenagUnavailable:
+      "Carian lokasi Kemenag tidak tersedia buat masa ini. Sila cuba lagi.",
   },
   heading: "Urus Masjid",
   createHeading: "Tambah Masjid",
@@ -65,12 +67,14 @@ const ms = {
 const id: typeof ms = {
   location: {
     placeholder: "Cari kota, provinsi, zona, atau kecamatan...",
-    hint: "Untuk Indonesia, ketik nama lengkap kecamatan atau kabupaten.",
+    hint: "Untuk Indonesia, ketik nama lengkapnya. Lokasi Kemenag dicari berdasarkan kabupaten/kota, sedangkan Muhammadiyah juga bisa berdasarkan kecamatan.",
     loading: "Mencari...",
     noResults: "Lokasi tidak ditemukan.",
     loadError: "Terjadi kesalahan saat mencari lokasi.",
     khgtUnavailable:
-      "Pencarian lokasi Indonesia sedang tidak tersedia. Silakan coba lagi.",
+      "Pencarian lokasi Muhammadiyah sedang tidak tersedia. Silakan coba lagi.",
+    kemenagUnavailable:
+      "Pencarian lokasi Kemenag sedang tidak tersedia. Silakan coba lagi.",
   },
   heading: "Kelola Masjid",
   createHeading: "Tambah Masjid",

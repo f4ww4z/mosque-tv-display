@@ -16,11 +16,19 @@ import {
 
 const DEBOUNCE_MS = 400
 
+const optionValue = (location: LocationValue): string => {
+  switch (location.method) {
+    case "JAKIM":
+      return `jakim:${location.cityId}`
+    case "KEMENAG":
+      return `kemenag:${location.kemenagCityId}`
+    default:
+      return `khgt:${location.latitude},${location.longitude}`
+  }
+}
+
 const toOption = (location: LocationValue): LocationOption => ({
-  value:
-    location.method === "JAKIM"
-      ? `jakim:${location.cityId}`
-      : `khgt:${location.latitude},${location.longitude}`,
+  value: optionValue(location),
   label: location.label,
   location,
 })
@@ -36,6 +44,7 @@ const LocationSelect = ({
 }) => {
   const t = useT(adminMasjids).location
   const [khgtUnavailable, setKhgtUnavailable] = useState(false)
+  const [kemenagUnavailable, setKemenagUnavailable] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout>>()
 
   useEffect(() => () => clearTimeout(timer.current), [])
@@ -51,6 +60,7 @@ const LocationSelect = ({
             `/api/locations?q=${encodeURIComponent(query)}`
           )
           setKhgtUnavailable(data.khgtUnavailable)
+          setKemenagUnavailable(data.kemenagUnavailable)
           resolve(data.groups)
         } catch (error) {
           toast.error(errorText(error.data ?? error, t.loadError))
@@ -104,6 +114,9 @@ const LocationSelect = ({
         }}
       />
       <p className="text-sm text-gray-lighter">{t.hint}</p>
+      {kemenagUnavailable && (
+        <p className="text-sm text-error-light">{t.kemenagUnavailable}</p>
+      )}
       {khgtUnavailable && (
         <p className="text-sm text-error-light">{t.khgtUnavailable}</p>
       )}

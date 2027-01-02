@@ -1,6 +1,7 @@
 import type { PrayerMethod } from "@prisma/client"
 import { JAKIMPrayerTimesResponse } from "types/prayer"
 import { getYearlyJakimData, invalidateYearlyCache } from "./jakimApi"
+import { getYearlyKemenagData } from "./kemenagApi"
 import { getYearlyKhgtData } from "./khgtApi"
 import prisma from "./prisma"
 import { HttpError } from "./requests"
@@ -31,6 +32,7 @@ export async function getPrayerSourceByMasjidId(
       prayerMethod: true,
       latitude: true,
       longitude: true,
+      kemenagCityId: true,
       timezone: true,
       city: { select: { zone: { select: { code: true } } } },
     },
@@ -47,6 +49,15 @@ export async function getPrayerSourceByMasjidId(
       getYearlyData: (year) =>
         getYearlyKhgtData(masjid.latitude, masjid.longitude, year),
       invalidate: () => {}, // KHGT data is validated before it is cached
+    }
+  }
+
+  if (masjid.prayerMethod === "KEMENAG") {
+    return {
+      method: "KEMENAG",
+      timezone: masjid.timezone,
+      getYearlyData: (year) => getYearlyKemenagData(masjid.kemenagCityId, year),
+      invalidate: () => {}, // validated before it is cached, like KHGT
     }
   }
 
