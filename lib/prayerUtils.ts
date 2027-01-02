@@ -18,6 +18,7 @@ export interface PrayerTimeOptions {
 const METHOD_NAMES: Record<PrayerMethod, string> = {
   JAKIM: "Jabatan Kemajuan Islam Malaysia (JAKIM)",
   MUHAMMADIYAH: "Muhammadiyah (KHGT)",
+  KEMENAG: "Kementerian Agama RI (Kemenag)",
 }
 
 /**

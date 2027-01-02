@@ -69,6 +69,7 @@ const exact: Record<string, string> = {
   "Email masjid tidak sah.": "Email masjid tidak valid.",
   "Nombor telefon masjid tidak sah.": "Nomor telepon masjid tidak valid.",
   "Kawasan tidak sah.": "Lokasi tidak valid.",
+  "Sumber waktu solat tidak sah.": "Sumber jadwal salat tidak valid.",
   "Lokasi mestilah berada di Indonesia.": "Lokasi harus berada di Indonesia.",
 
   // superadmin

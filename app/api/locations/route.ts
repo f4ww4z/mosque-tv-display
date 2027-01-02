@@ -1,7 +1,9 @@
+import { searchKemenagCities } from "lib/kemenagApi"
 import { searchKhgtPlaces } from "lib/khgtApi"
 import { formatCityLabel } from "lib/location"
+import { METHOD_SHORT_NAMES } from "lib/prayerMethods"
 import prisma from "lib/prisma"
-import { handleRequest } from "lib/requests"
+import { handleRequest, HttpError } from "lib/requests"
 import { NextRequest, NextResponse } from "next/server"
 import { LocationOption, LocationsResponse } from "types/masjid"
 
@@ -43,7 +45,17 @@ async function searchCities(q: string): Promise<LocationOption[]> {
   })
 }
 
-async function searchIndonesia(q: string): Promise<LocationOption[]> {
+async function searchKemenag(q: string): Promise<LocationOption[]> {
+  const cities = await searchKemenagCities(q)
+
+  return cities.map(({ id, label }) => ({
+    value: `kemenag:${id}`,
+    label,
+    location: { method: "KEMENAG", label, kemenagCityId: id },
+  }))
+}
+
+async function searchMuhammadiyah(q: string): Promise<LocationOption[]> {
   const places = await searchKhgtPlaces(q)
   const seen = new Set<string>()
 
@@ -72,23 +84,39 @@ export async function GET(req: NextRequest) {
   return handleRequest(req, async () => {
     const q = (req.nextUrl.searchParams.get("q") ?? "").trim().slice(0, 100)
 
+    const source = req.nextUrl.searchParams.get("source")
+    if (source !== null && !Object.keys(METHOD_SHORT_NAMES).includes(source)) {
+      throw new HttpError("Sumber waktu solat tidak sah.", 400)
+    }
+    const wanted = (method: string) => source === null || source === method
+
     let khgtUnavailable = false
-    const [malaysia, indonesia] = await Promise.all([
-      searchCities(q),
-      q.length < 3
-        ? []
-        : searchIndonesia(q).catch(() => {
+    let kemenagUnavailable = false
+    const [malaysia, kemenag, muhammadiyah] = await Promise.all([
+      wanted("JAKIM") ? searchCities(q) : [],
+      // on its own, Kemenag's list is short enough to show before a search
+      wanted("KEMENAG") && (source !== null || q.length >= 3)
+        ? searchKemenag(q).catch(() => {
+            kemenagUnavailable = true
+            return [] as LocationOption[]
+          })
+        : [],
+      wanted("MUHAMMADIYAH") && q.length >= 3
+        ? searchMuhammadiyah(q).catch(() => {
             khgtUnavailable = true
             return [] as LocationOption[]
-          }),
+          })
+        : [],
     ])
 
     const res: LocationsResponse = {
       groups: [
         { label: "Malaysia (JAKIM)", options: malaysia },
-        { label: "Indonesia (Muhammadiyah)", options: indonesia },
+        { label: "Indonesia (Kemenag)", options: kemenag },
+        { label: "Indonesia (Muhammadiyah)", options: muhammadiyah },
       ].filter((group) => group.options.length > 0),
       khgtUnavailable,
+      kemenagUnavailable,
     }
 
     return NextResponse.json(res)

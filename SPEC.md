@@ -83,3 +83,37 @@ Type MUSHOLA, name `Jannatunna'im`, Karang Kalasan, Kalasan, Sleman, DIY, 55571.
 - `POST /api/auth/password` `{oldPassword, newPassword, confirmPassword}` -> `{token}`, a fresh token so this device stays signed in. A wrong old password is 400. Attempts are rate limited separately from login, and counted before the password is checked so parallel guesses cannot pass the limit. A superadmin reset made during a change wins.
 - `POST /api/admin/users/[userId]/password` `{newPassword}` -> `{success: true}`. 404 unknown user, 403 target is not a MASJID_ADMIN.
 - Session tokens carry `pw`, a keyed fingerprint of the password hash (never the hash). Every authenticated request loads the user from the database, so changing or resetting a password ends that user's other sessions (401), and role and masjid are always current. Tokens issued without `pw` are rejected, so everyone signs in again once after this is deployed.
+
+## Kemenag (Indonesia)
+A third prayer time source, next to JAKIM and Muhammadiyah. Existing masjids are unaffected.
+
+### Data model
+- `PrayerMethod` gains `KEMENAG`; `Masjid` gains `kemenagCityId String?`. One additive migration.
+- Invariant: KEMENAG => `kemenagCityId` and `locationName` set, cityId/lat/lng null, country "Indonesia". The other methods => `kemenagCityId` null.
+
+### API (verified 2027-01-02)
+Base `https://api.myquran.com/v3`, overridable with env `MYQURAN_API_URL`. GET, no key. 120 requests a minute, but only 15 a minute for monthly schedules (429 with `Retry-After`), so the yearly fetch waits and continues instead of failing. Every reply is `{status, message, data}`; unknown ids give 404.
+- `/sholat/kabkota/semua` -> `data: [{id: "<32 hex>", lokasi: "KAB. SLEMAN"}]`, 517 regencies and cities, no province.
+- `/sholat/jadwal/{id}/{YYYY-MM | YYYY-MM-DD}` -> `data: {id, kabko, prov, jadwal: {"2027-01-02": {tanggal, imsak, subuh, terbit, dhuha, dzuhur, ashar, maghrib, isya}}}`. No whole-year form.
+- Neither a timezone nor Hijri dates are given.
+
+### Rules
+- `lib/kemenagApi.ts`: year = 12 months (at most 3 at once, with timeouts) plus 1 January of the next year, normalised, validated, cached and deduped like KHGT. Cache file `prayer_times_kemenag_{year}_{id}.json`. Failure -> `PRAYER_SOURCE_DOWN` 503. Ids must match `/^[0-9a-f]{32}$/` before they reach a URL or path.
+- Timezone comes from the province. An unknown province is an error, never a guess.
+- On save the server looks the id up and stores the label itself ("Kab. Sleman, D.I. Yogyakarta"). Client labels and timezones are not trusted. Unknown id -> 400 "Kawasan tidak sah.".
+- Hijri dates: `lib/mabimsHijri.ts` computes the MABIMS criteria Kemenag uses, because the API's own `/cal` methods and JAKIM both differ from Kemenag's calendar. A month starts the day after the conjunction (WIB date) if, at sunset anywhere in Indonesia, the moon's upper limb is at least 3 degrees high with a geocentric elongation of at least 6.4 degrees; otherwise one day later. The sidang isbat can still decide differently.
+- `/api/locations`: group "Indonesia (Kemenag)", q of 3+ characters, every word must match ("kabupaten" = "kab."). `kemenagUnavailable: true` if the list cannot be loaded; other groups still return.
+- `locationKey` is `KEMENAG:{id}`. Source name shown: "Kemenag"; method name "Kementerian Agama RI (Kemenag)".
+
+### Acceptance
+- Jakarta 2027-01-02: imsak 04:10, subuh 04:20, terbit 05:39, dzuhur 12:00, ashar 15:26, maghrib 18:14, isya 19:29, 24 Rajab 1448.
+- The Hijri calculation matches the official holidays from July 2022 to December 2027.
+
+### Choosing the source
+- Sources by country, in one shared map (`lib/prayerMethods.ts`, client-safe): Malaysia => JAKIM; Indonesia => KEMENAG ("Kementerian Agama RI"), MUHAMMADIYAH ("Muhammadiyah").
+- `/masjid/[id]/settings` has the source (radio buttons, only those of the masjid's country) and, below it, the location within that source. This replaces the location field on the profile page.
+- The superadmin masjid form has country, then source, then location. Only it can change a masjid's country.
+- Each source needs its own kind of location, so switching source clears the location until one is picked. Switching back restores the earlier pick. Saving without a location is an error.
+- Settings GET adds `country` and `location`. Settings PUT accepts an optional `location`, saved together with the settings in one transaction; one from another country is 400. Without `location` nothing about the source changes (old clients).
+- Profile PUT without `location` and `city` keeps the current location; with one it works as before (old clients), except that another country is 400.
+- `GET /api/locations` takes an optional `source`, which searches only that source. An unknown source is 400. `source=KEMENAG` also answers a q under 3 characters; an empty one lists every kabupaten/kota. Without `source` it works as before.

@@ -15,6 +15,7 @@ import {
   saveYearlyDataToStorage,
   saveZoomOverride,
 } from "lib/localStorage"
+import { METHOD_SHORT_NAMES } from "lib/prayerMethods"
 import { getPrayerTimeFromYearlyData } from "lib/prayerUtils"
 import { toSentenceCase } from "lib/string"
 import moment from "moment-timezone"
@@ -105,7 +106,7 @@ const Signage = ({ masjidId }: { masjidId?: string }) => {
   const prayerMethod = settings?.prayerMethod || "JAKIM"
   const locationKey = settings ? getLocationKey(settings) : ""
   const serverZoom = settings?.settings?.zoomLevel ?? 0.85
-  const sourceName = prayerMethod === "JAKIM" ? "JAKIM" : "Muhammadiyah"
+  const sourceName = METHOD_SHORT_NAMES[prayerMethod]
 
   // The location of the latest settings, to drop late responses for old ones
   const locationKeyRef = useRef<string>("")

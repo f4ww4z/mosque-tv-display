@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@prisma/client": "^6.19.2",
+    "astronomy-engine": "^2.1.19",
     "bcrypt": "^6.0.0",
     "jsonwebtoken": "^9.0.2",
     "moment": "^2.31.0",

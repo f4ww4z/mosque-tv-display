@@ -1,9 +1,12 @@
 /**
- * Server helpers for a masjid's prayer location (JAKIM city or KHGT coordinates).
+ * Server helpers for a masjid's prayer location (JAKIM city, KHGT coordinates or
+ * Kemenag kabupaten/kota).
  */
 import type { PrayerMethod } from "@prisma/client"
 import { LocationValue } from "types/masjid"
+import { getKemenagCity } from "./kemenagApi"
 import { getKhgtTimezone } from "./khgtApi"
+import { getMethodCountry } from "./prayerMethods"
 import prisma from "./prisma"
 import { HttpError } from "./requests"
 import { DEFAULT_TIMEZONE } from "./timezone"
@@ -22,6 +25,7 @@ export const locationSelect = {
   locationName: true,
   latitude: true,
   longitude: true,
+  kemenagCityId: true,
   timezone: true,
 } as const
 
@@ -36,6 +40,7 @@ export interface MasjidLocation {
   locationName: string | null
   latitude: number | null
   longitude: number | null
+  kemenagCityId: string | null
   timezone: string
 }
 
@@ -53,6 +58,14 @@ export function toLocationValue(masjid: MasjidLocation): LocationValue | null {
     }
   }
 
+  if (masjid.prayerMethod === "KEMENAG") {
+    return {
+      method: "KEMENAG",
+      label: masjid.locationName,
+      kemenagCityId: masjid.kemenagCityId,
+    }
+  }
+
   if (!masjid.city) return null
 
   return {
@@ -64,9 +77,25 @@ export function toLocationValue(masjid: MasjidLocation): LocationValue | null {
 
 /** Changes whenever the masjid's prayer timetable changes; used as a cache key */
 export function toLocationKey(masjid: MasjidLocation): string {
-  return masjid.prayerMethod === "MUHAMMADIYAH"
-    ? `MUHAMMADIYAH:${masjid.latitude},${masjid.longitude}`
-    : `JAKIM:${masjid.city?.zone.code}`
+  switch (masjid.prayerMethod) {
+    case "MUHAMMADIYAH":
+      return `MUHAMMADIYAH:${masjid.latitude},${masjid.longitude}`
+    case "KEMENAG":
+      return `KEMENAG:${masjid.kemenagCityId}`
+    default:
+      return `JAKIM:${masjid.city?.zone.code}`
+  }
+}
+
+/** Only the superadmin form may move a masjid to another country */
+export function assertSameCountry(
+  location: LocationValue | null,
+  currentMethod: PrayerMethod
+) {
+  const country = location && getMethodCountry(location.method)
+  if (country && country !== getMethodCountry(currentMethod)) {
+    throw new HttpError("Kawasan tidak sah.", 400)
+  }
 }
 
 /**
@@ -79,6 +108,8 @@ export async function resolveLocation(
     prayerMethod: PrayerMethod
     latitude: number | null
     longitude: number | null
+    kemenagCityId: string | null
+    locationName: string | null
     timezone: string
   }
 ) {
@@ -100,8 +131,31 @@ export async function resolveLocation(
       locationName: null,
       latitude: null,
       longitude: null,
+      kemenagCityId: null,
       timezone: DEFAULT_TIMEZONE,
       country: "Malaysia",
+    }
+  }
+
+  if (location?.method === "KEMENAG") {
+    const { kemenagCityId } = location
+    // not looked up again, so that a profile can be saved during an outage
+    const unchanged =
+      current?.prayerMethod === "KEMENAG" &&
+      current.kemenagCityId === kemenagCityId
+    const { label, timezone } = unchanged
+      ? { label: current.locationName, timezone: current.timezone }
+      : await getKemenagCity(kemenagCityId)
+
+    return {
+      prayerMethod: "KEMENAG" as PrayerMethod,
+      cityId: null,
+      locationName: label,
+      latitude: null,
+      longitude: null,
+      kemenagCityId,
+      timezone,
+      country: "Indonesia",
     }
   }
 
@@ -133,6 +187,7 @@ export async function resolveLocation(
     locationName: label,
     latitude,
     longitude,
+    kemenagCityId: null,
     timezone: unchanged
       ? current.timezone
       : await getKhgtTimezone(latitude, longitude),

@@ -3,6 +3,7 @@
 import { ZoomAndFade } from "components/Animations"
 import Asterisk from "components/Asterisk"
 import LoadingIndicator from "components/LoadingIndicator"
+import PrayerLocationFields from "components/PrayerLocationFields"
 import { getJWTToken } from "lib/auth"
 import fetchJson from "lib/fetchJson"
 import { errorText, getUiLang, UI_LANG_HEADER, useT } from "lib/i18n"
@@ -12,6 +13,7 @@ import { FormEvent, useEffect, useState } from "react"
 import { FaPlus, FaTrash, FaUpload } from "react-icons/fa"
 import { toast } from "react-toastify"
 import {
+  LocationValue,
   MasjidSettingsResponse,
   MasjidSettingsUpdateRequest,
 } from "types/masjid"
@@ -26,6 +28,7 @@ const MasjidSettings = ({ id }: { id: string }) => {
   const [loadedSettings, setLoadedSettings] = useState<MasjidSettingsResponse>()
   const [settings, setSettings] = useState<MasjidSettingsUpdateRequest>()
   const [newsTexts, setNewsTexts] = useState<string[]>([])
+  const [location, setLocation] = useState<LocationValue | null>(null)
   const [uploadingLogo, setUploadingLogo] = useState<boolean>(false)
   const [logoFile, setLogoFile] = useState<File | null>(null)
 
@@ -44,6 +47,7 @@ const MasjidSettings = ({ id }: { id: string }) => {
       setLoadedSettings(data)
       setSettings(data.settings)
       setNewsTexts(data.settings.newsTexts)
+      setLocation(data.location)
     } catch (error) {
       toast.error(errorText(error, t.settings.loadError))
     }
@@ -57,6 +61,10 @@ const MasjidSettings = ({ id }: { id: string }) => {
     setLoadingSubmit(true)
 
     try {
+      if (!location) {
+        throw new Error(t.settings.locationRequired)
+      }
+
       const body: MasjidSettingsUpdateRequest = {
         ...settings,
         newsTexts,
@@ -65,7 +73,7 @@ const MasjidSettings = ({ id }: { id: string }) => {
 
       await fetchJson(`/api/masjid/${id}/settings`, {
         method: "PUT",
-        body: JSON.stringify(body),
+        body: JSON.stringify({ ...body, location }),
       })
 
       toast.success(t.settings.updated)
@@ -170,6 +178,14 @@ const MasjidSettings = ({ id }: { id: string }) => {
                 <div className="w-full my-4 text-lg font-bold text-center text-error-light rounded-xl">
                   {errorMessage}
                 </div>
+              )}
+
+              {loadedSettings && (
+                <PrayerLocationFields
+                  country={loadedSettings.country}
+                  value={location}
+                  onChange={setLocation}
+                />
               )}
 
               <div className="flex flex-col w-full gap-1">

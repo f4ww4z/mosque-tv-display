@@ -2,12 +2,13 @@
 
 import Asterisk from "components/Asterisk"
 import LoadingIndicator from "components/LoadingIndicator"
-import LocationSelect from "components/LocationSelect"
+import PrayerLocationFields from "components/PrayerLocationFields"
 import fetchJson from "lib/fetchJson"
 import adminMasjids from "lib/i18n/adminMasjids"
 import { errorText } from "lib/i18n/errorText"
 import { useT } from "lib/i18n/useT"
 import { suggestPassword } from "lib/password"
+import { getMethodCountry, PRAYER_METHODS_BY_COUNTRY } from "lib/prayerMethods"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { FormEvent, HTMLInputTypeAttribute, useEffect, useState } from "react"
@@ -87,6 +88,7 @@ const MasjidForm = ({ masjidId }: { masjidId?: string }) => {
   const [saving, setSaving] = useState(false)
   const [errorMessage, setErrorMessage] = useState("")
   const [masjid, setMasjid] = useState<AdminMasjidRequest>(emptyMasjid)
+  const [country, setCountry] = useState("Malaysia")
   const [addAdmin, setAddAdmin] = useState(false)
   const [admin, setAdmin] = useState(emptyAdmin)
 
@@ -108,6 +110,7 @@ const MasjidForm = ({ masjidId }: { masjidId?: string }) => {
         postalCode: data.postalCode,
         location: data.location,
       })
+      setCountry(getMethodCountry(data.prayerMethod))
       setLoading(false)
     } catch (error) {
       toast.error(errorText(error.data ?? error, t.loadError))
@@ -154,7 +157,7 @@ const MasjidForm = ({ masjidId }: { masjidId?: string }) => {
     return <LoadingIndicator />
   }
 
-  const phoneCountry = masjid.location?.method === "MUHAMMADIYAH" ? "ID" : "MY"
+  const phoneCountry = country === "Indonesia" ? "ID" : "MY"
 
   return (
     <div className="flex flex-col w-full lg:max-w-xl">
@@ -252,20 +255,33 @@ const MasjidForm = ({ masjidId }: { masjidId?: string }) => {
           />
         </div>
 
-        <div className="flex flex-col w-full gap-1">
-          <label
-            htmlFor="location"
-            className="text-lg font-semibold"
-          >
-            {t.locationLabel}&nbsp;
+        <fieldset className="flex flex-wrap w-full gap-4">
+          <legend className="text-lg font-semibold">
+            {t.country}&nbsp;
             <Asterisk />
-          </label>
-          <LocationSelect
-            inputId="location"
-            value={masjid.location}
-            onChange={(location) => update({ location })}
-          />
-        </div>
+          </legend>
+          {Object.keys(PRAYER_METHODS_BY_COUNTRY).map((name) => (
+            <label
+              key={name}
+              className="flex items-center gap-2"
+            >
+              <input
+                type="radio"
+                name="country"
+                className="w-5 h-5"
+                checked={country === name}
+                onChange={() => setCountry(name)}
+              />
+              {name}
+            </label>
+          ))}
+        </fieldset>
+
+        <PrayerLocationFields
+          country={country}
+          value={masjid.location}
+          onChange={(location) => update({ location })}
+        />
 
         <Field
           id="postalCode"

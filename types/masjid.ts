@@ -8,6 +8,7 @@ export type LocationValue =
       latitude: number
       longitude: number
     }
+  | { method: "KEMENAG"; label: string; kemenagCityId: string }
 
 export interface LocationOption {
   value: string
@@ -23,6 +24,7 @@ export interface LocationGroup {
 export interface LocationsResponse {
   groups: LocationGroup[]
   khgtUnavailable: boolean
+  kemenagUnavailable: boolean
 }
 
 export interface BriefMasjidResponse {
@@ -98,6 +100,7 @@ export interface MasjidSettingsUpdateRequest {
   worldClocks?: MasjidWorldClocksResponse[]
   worldClockBackground?: string
   logoFilename?: string
+  location?: LocationValue | null // only sent when saving
 }
 
 export interface MasjidSettingsResponse {
@@ -105,6 +108,8 @@ export interface MasjidSettingsResponse {
   name: string
   city: string
   countryCode: string
+  country: string
+  location: LocationValue | null
   timezone: string
   prayerMethod: PrayerMethod
   locationKey: string
