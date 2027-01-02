@@ -114,7 +114,7 @@ npm run hashPassword
 
 ### Deployment
 
-- See [redeploy.sh](redeploy.sh) for production deployment script
+- Production runs with Docker Compose: `docker compose build web && docker compose up -d --no-deps web` (see [compose.yml](../compose.yml))
 - Prisma generates client for `linux-musl-openssl-3.0.x` (check schema.prisma binaryTargets)
 
 ## API Route Patterns
